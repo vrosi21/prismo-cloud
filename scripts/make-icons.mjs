@@ -61,7 +61,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
 // size: the PNG's side; scale: pixels per grid square; bg: a colour behind
 // it all (maskable icons need one, and room around the cube).
-function draw(size, scale, bg) {
+function draw(size, scale, bg, only = null) {
   const pad = (size - 16 * scale) / 2
   const rows = []
   for (let y = 0; y < size; y++) {
@@ -70,7 +70,7 @@ function draw(size, scale, bg) {
       const gx = Math.floor((x - pad) / scale)
       const gy = Math.floor((y - pad) / scale)
       const c = gx >= 0 && gx < 16 && gy >= 0 && gy < 16 ? grid[gy][gx] : null
-      const hex = c ?? bg
+      const hex = c && only ? only : (c ?? bg)
       if (hex) row.set([...rgb(hex), 255], 1 + x * 4)
     }
     rows.push(row)
@@ -118,6 +118,9 @@ const icons = {
   // middle 75% (the safe zone is the middle 80%) on the room's yellow.
   'maskable-512.png': draw(512, 24, ROOM),
   'apple-touch-icon.png': draw(192, 10, ROOM),
+  // Android's status bar draws only the shape of the badge, so it is the
+  // cube in one colour on nothing.
+  'badge-96.png': draw(96, 6, null, '#ffffff'),
 }
 for (const [name, data] of Object.entries(icons)) {
   writeFileSync(join(root, 'icons', name), data)

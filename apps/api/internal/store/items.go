@@ -36,10 +36,13 @@ type Item struct {
 	Tags []string `json:"tags"`
 	// Exceptions of a repeating item, by the day each would have had.
 	Exceptions map[string]Exception `json:"exceptions"`
-	Version    int                  `json:"version"`
-	CreatedAt  time.Time            `json:"created_at"`
-	UpdatedAt  time.Time            `json:"updated_at"`
-	DeletedAt  *time.Time           `json:"deleted_at"`
+	// Minutes before it starts to remind of it (migration 0014); null is the
+	// default, empty is none.
+	Reminders []int32    `json:"reminders"`
+	Version   int        `json:"version"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"deleted_at"`
 	// Items this one links to and items that link to it, only on a single read.
 	Links *[]ItemRef `json:"links,omitempty"`
 }
@@ -79,6 +82,7 @@ type ItemFields struct {
 	Color             *int
 	Tags              []string
 	Exceptions        map[string]Exception
+	Reminders         []int32 // nil: the default
 	Trashed           bool
 }
 
@@ -88,7 +92,7 @@ var ErrConflict = errors.New("changed elsewhere")
 const itemCols = `i.id::text, i.kind, i.title, left(i.body, 280), i.collection_id::text, i.status, i.done_at,
 	to_char(i.due_date, 'YYYY-MM-DD'), to_char(i.due_time, 'HH24:MI'), to_char(i.end_date, 'YYYY-MM-DD'),
 	i.minutes, i.repeat, to_char(i.repeat_until, 'YYYY-MM-DD'), i.color, i.tags, i.exceptions,
-	i.version, i.created_at, i.updated_at, i.deleted_at`
+	i.version, i.created_at, i.updated_at, i.deleted_at, i.reminders`
 
 func scanItem(row pgx.Row, extra ...any) (Item, error) {
 	var it Item
@@ -96,7 +100,7 @@ func scanItem(row pgx.Row, extra ...any) (Item, error) {
 	var exceptions []byte
 	dest := append([]any{&it.ID, &it.Kind, &it.Title, &it.Excerpt, &it.CollectionID, &it.Status, &it.DoneAt,
 		&it.Date, &it.Time, &it.EndDate, &it.Minutes, &it.Repeat, &it.RepeatUntil, &color, &it.Tags, &exceptions,
-		&it.Version, &it.CreatedAt, &it.UpdatedAt, &it.DeletedAt}, extra...)
+		&it.Version, &it.CreatedAt, &it.UpdatedAt, &it.DeletedAt, &it.Reminders}, extra...)
 	err := row.Scan(dest...)
 	if color != nil {
 		c := int(*color)
@@ -220,12 +224,12 @@ func (s *Store) CreateItem(ctx context.Context, ownerID string, f ItemFields) (I
 	var id string
 	err := s.Pool.QueryRow(ctx,
 		`insert into items (owner_id, kind, title, body, canvas, collection_id, status, done_at,
-		                    due_date, due_time, end_date, minutes, repeat, repeat_until, color, tags, exceptions)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)
+		                    due_date, due_time, end_date, minutes, repeat, repeat_until, color, tags, exceptions, reminders)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18)
 		 returning id::text`,
 		ownerID, f.Kind, f.Title, f.Body, nullJSON(f.Canvas), f.CollectionID, f.Status, f.DoneAt,
 		f.Date, f.Time, f.EndDate, f.Minutes, f.Repeat, f.RepeatUntil, f.Color, tagsOrEmpty(f.Tags),
-		exceptionsJSON(f.Exceptions)).Scan(&id)
+		exceptionsJSON(f.Exceptions), f.Reminders).Scan(&id)
 	if err != nil {
 		return Item{}, err
 	}
@@ -246,11 +250,11 @@ func (s *Store) UpdateItem(ctx context.Context, ownerID, id string, version int,
 		err := tx.QueryRow(ctx,
 			`select kind, title, body, canvas, collection_id::text, status, done_at,
 			        to_char(due_date, 'YYYY-MM-DD'), to_char(due_time, 'HH24:MI'), to_char(end_date, 'YYYY-MM-DD'),
-			        minutes, repeat, to_char(repeat_until, 'YYYY-MM-DD'), color, tags, exceptions, version, deleted_at
+			        minutes, repeat, to_char(repeat_until, 'YYYY-MM-DD'), color, tags, exceptions, version, deleted_at, reminders
 			 from items where owner_id = $1 and id = $2 for update`, ownerID, id).
 			Scan(&f.Kind, &f.Title, &f.Body, &f.Canvas, &f.CollectionID, &f.Status, &f.DoneAt,
 				&f.Date, &f.Time, &f.EndDate, &f.Minutes, &f.Repeat, &f.RepeatUntil, &color, &f.Tags, &exceptions,
-				&cur, &deleted)
+				&cur, &deleted, &f.Reminders)
 		if err != nil {
 			return notFound(err)
 		}
@@ -275,11 +279,11 @@ func (s *Store) UpdateItem(ctx context.Context, ownerID, id string, version int,
 			        status = $8, done_at = $9, due_date = $10, due_time = $11, end_date = $12,
 			        minutes = $13, repeat = $14, repeat_until = $15, color = $16, tags = $17,
 			        deleted_at = case when $18 then coalesce(deleted_at, now()) end,
-			        version = version + $19, exceptions = $20::jsonb, updated_at = now()
+			        version = version + $19, exceptions = $20::jsonb, reminders = $21, updated_at = now()
 			 where owner_id = $1 and id = $2`,
 			ownerID, id, f.Kind, f.Title, f.Body, nullJSON(f.Canvas), f.CollectionID,
 			f.Status, f.DoneAt, f.Date, f.Time, f.EndDate, f.Minutes, f.Repeat, f.RepeatUntil, f.Color,
-			tagsOrEmpty(f.Tags), f.Trashed, boolInt(content), exceptionsJSON(f.Exceptions))
+			tagsOrEmpty(f.Tags), f.Trashed, boolInt(content), exceptionsJSON(f.Exceptions), f.Reminders)
 		return err
 	})
 	if err != nil {

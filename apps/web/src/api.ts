@@ -91,6 +91,8 @@ export interface Item {
   tags: string[]
   /** One appearance of a repeat changed: by the day it would have had. */
   exceptions: Record<string, Exception>
+  /** Minutes before it starts to remind of it; null: the default, []: none. */
+  reminders: number[] | null
   /** Counts changes to the body or canvas. */
   version: number
   created_at: string
@@ -118,7 +120,22 @@ export interface Calendar {
   color: number | null
   group: CalendarGroup
   tag_colors: Record<string, number>
+  /** Default reminders of its items, minutes before; null: the app's default. */
+  reminders: number[] | null
   updated_at: string
+}
+
+/** A device that gets notifications. */
+export interface PushDevice {
+  id: string
+  label: string
+  created_at: string
+}
+
+export interface PushSettings {
+  time_zone: string
+  /** "07:00", or null for no morning brief. */
+  brief_at: string | null
 }
 
 /** A line of the ledger: a change a token made, or a note a session left. */
@@ -156,6 +173,7 @@ export type ItemChange = Partial<{
   color: number | null
   tags: string[]
   exceptions: Record<string, Exception>
+  reminders: number[] | null
   trashed: boolean
   /** The version read; a body or canvas change is refused if it moved on. */
   version: number
@@ -430,7 +448,14 @@ export const api = {
 
   tokens: () => request<{ tokens: Token[] }>('GET', '/v1/tokens').then((r) => r.tokens),
   calendars: () => request<{ calendars: Calendar[] }>('GET', '/v1/calendars').then((r) => r.calendars),
-  putCalendar: ({ tag, ...c }: Pick<Calendar, 'tag' | 'name' | 'color' | 'group' | 'tag_colors'>) =>
+  pushKey: () => request<{ key: string }>('GET', '/v1/push/key'),
+  pushDevices: () => request<{ devices: PushDevice[] }>('GET', '/v1/push/devices').then((r) => r.devices),
+  addPushDevice: (d: { endpoint: string; keys: { p256dh: string; auth: string }; label: string; time_zone: string }) => request<PushDevice>('POST', '/v1/push/devices', d),
+  deletePushDevice: (id: string) => request<void>('DELETE', `/v1/push/devices/${id}`),
+  pushSettings: () => request<PushSettings>('GET', '/v1/push/settings'),
+  putPushSettings: (p: PushSettings) => request<PushSettings>('PUT', '/v1/push/settings', p),
+  testPush: () => request<{ delivered: number }>('POST', '/v1/push/test'),
+  putCalendar: ({ tag, ...c }: Pick<Calendar, 'tag' | 'name' | 'color' | 'group' | 'tag_colors'> & { reminders?: number[] | null }) =>
     request<Calendar>('PUT', `/v1/calendars/${encodeURIComponent(tag)}`, c),
   ledger: (q: { before?: string; who?: string; limit?: number } = {}) =>
     request<{ entries: LedgerEntry[]; next?: string }>('GET', '/v1/ledger' + query({ before: q.before, who: q.who, limit: q.limit ? String(q.limit) : undefined })),

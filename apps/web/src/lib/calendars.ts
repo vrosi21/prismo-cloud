@@ -39,7 +39,7 @@ export function useCalendars() {
 export function useSaveCalendar() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (c: Pick<Calendar, 'tag' | 'name' | 'color' | 'group' | 'tag_colors'>) => api.putCalendar(c),
+    mutationFn: (c: Pick<Calendar, 'tag' | 'name' | 'color' | 'group' | 'tag_colors'> & { reminders?: number[] | null }) => api.putCalendar(c),
     onSettled: () => qc.invalidateQueries({ queryKey: ['calendars'] }),
   })
 }

@@ -20,6 +20,7 @@ import (
 	"prismocloud/internal/blob"
 	"prismocloud/internal/config"
 	"prismocloud/internal/googleid"
+	"prismocloud/internal/push"
 	"prismocloud/internal/store"
 )
 
@@ -48,6 +49,9 @@ type Server struct {
 	store  *store.Store
 	blob   *blob.Client
 	google *googleid.Verifier // nil when Google sign-in is not configured
+	// Notifications; nil until SetPush.
+	pushKeys   *push.Keys
+	pushRunner *push.Runner
 }
 
 func New(cfg config.Config, st *store.Store, bl *blob.Client) *Server {
@@ -137,9 +141,18 @@ func (s *Server) Router() http.Handler {
 		})
 
 		// Minting tokens and sharing need a real login by a member, so a token
-		// can never create a stronger token or hand out access.
+		// can never create a stronger token or hand out access. Devices for
+		// notifications likewise: only the owner, in their browser, adds one.
 		r.Group(func(r chi.Router) {
 			r.Use(s.require(levelSession), s.memberOnly)
+			r.Get("/push/key", s.pushKey)
+			r.Get("/push/devices", s.listPushDevices)
+			r.Post("/push/devices", s.addPushDevice)
+			r.Delete("/push/devices/{id}", s.deletePushDevice)
+			r.Get("/push/settings", s.getPushSettings)
+			r.Put("/push/settings", s.putPushSettings)
+			r.Post("/push/test", s.testPush)
+			r.Post("/push/snooze", s.snoozePush)
 			r.Get("/tokens", s.listTokens)
 			r.Post("/tokens", s.createToken)
 			r.Patch("/tokens/{id}", s.updateToken)

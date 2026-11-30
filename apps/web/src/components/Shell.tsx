@@ -12,6 +12,7 @@ import { LOOKS, setLook, setScanlines, setTheme, THEMES, useLook, useScanlines, 
 import { uploadFiles, uploads } from '../lib/uploads'
 import { Boot, LogLines, Palette, UploadTray, type Command } from './Overlays'
 import { ItemDrawer } from './ItemPanel'
+import { openItem } from '../lib/items'
 import { Menus } from './Menus'
 import { folderEntries, openMenu } from '../lib/menu'
 import { Room, WallTabs } from './Room'
@@ -107,6 +108,17 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, [send])
 
   useEffect(() => setMenuOpen(false), [location])
+
+  // A notification's link: /?open=<item> opens that item, then the address
+  // goes back to what it was without it.
+  useEffect(() => {
+    const id = params.get('open')
+    if (!id) return
+    openItem.set(id)
+    const rest = new URLSearchParams(params)
+    rest.delete('open')
+    navigate({ search: rest.toString() ? `?${rest}` : '' }, { replace: true })
+  }, [params, navigate])
 
   const search = useCallback((text: string) => navigate(text ? `/?q=${encodeURIComponent(text)}` : '/'), [navigate])
 

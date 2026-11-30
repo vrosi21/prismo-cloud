@@ -1,5 +1,5 @@
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Me, type Token, type Visibility } from '../api'
 import { copyText, when } from '../lib/format'
 import { errorText, log } from '../lib/log'
@@ -9,12 +9,14 @@ import { ARROWS, KeyCap } from '../components/KeyCap'
 import type { ArrowDir } from '../components/sprites'
 import { WALLS } from '../lib/room'
 import { GoogleImport } from '../components/GoogleImport'
+import { pushOff, pushOn, pushState, type PushState } from '../lib/push'
 
 export function Settings({ me }: { me: Me }) {
   return (
     <div className="h-full overflow-y-auto px-2 pt-2">
       <div className="mx-auto flex max-w-[900px] flex-col gap-6 pb-8">
         <Look />
+        {me.member && <Notifications />}
         {me.member && <FromGoogle />}
         {/* Keys mean nothing on a phone. */}
         <div className="hide-on-touch">
@@ -34,6 +36,117 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="uppercase">{title}</h2>
       {children}
     </section>
+  )
+}
+
+/**
+ * Notifications, like Google Calendar's on the phone: reminders before
+ * events and tasks, and a morning brief. Turned on per device; every
+ * device turned on gets every notification.
+ */
+function Notifications() {
+  const qc = useQueryClient()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const devices = useQuery({ queryKey: ['push', 'devices'], queryFn: api.pushDevices })
+  const settings = useQuery({ queryKey: ['push', 'settings'], queryFn: api.pushSettings })
+  useEffect(() => {
+    void pushState().then(setState)
+  }, [])
+  const run = async (what: () => Promise<unknown>, done?: string) => {
+    setBusy(true)
+    try {
+      await what()
+      if (done) log('ok', done)
+    } catch (e) {
+      log('err', errorText(e))
+    } finally {
+      setBusy(false)
+      setState(await pushState())
+      void qc.invalidateQueries({ queryKey: ['push'] })
+    }
+  }
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const s = settings.data
+  const saveBrief = (brief_at: string | null) => void run(() => api.putPushSettings({ time_zone: s?.time_zone && s.time_zone !== 'UTC' ? s.time_zone : zone, brief_at }))
+
+  return (
+    <Section title="notifications">
+      <p>
+        &gt; reminders before events and tasks, like Google Calendar: 10 min before an event, at a task's time, 09:00 for a whole day. Change them per item
+        ("remind") or per calendar (edit). Each notification has "done" and "in 10 min".
+      </p>
+      {state === 'unsupported' && <p className="dim">&gt; this browser cannot show notifications. On a phone: install the app from Chrome first.</p>}
+      {state === 'blocked' && <p className="text-danger">&gt; notifications are blocked for this site: allow them in the browser's site settings, then come back.</p>}
+      <div className="flex flex-wrap gap-2">
+        {state === 'off' && (
+          <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void run(pushOn, 'notifications are on for this device')}>
+            turn on for this device
+          </button>
+        )}
+        {state === 'on' && (
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => {
+              const r = await api.testPush()
+              if (r.delivered === 0) throw new Error('no device took it; turn notifications off and on again here')
+            }, 'test sent')}>
+              send a test
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void run(pushOff, 'notifications are off for this device')}>
+              turn off here
+            </button>
+          </>
+        )}
+      </div>
+      {(devices.data?.length ?? 0) > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="label">devices that get them</span>
+          <ul className="flex flex-col gap-1">
+            {devices.data!.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2">
+                <span>{d.label || 'a device'}</span>
+                <span className="dim">since {when(d.created_at)}</span>
+                <button type="button" className="link-btn" disabled={busy} onClick={() => void run(() => api.deletePushDevice(d.id), 'device removed')}>
+                  remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {s && (
+        <div className="flex flex-col gap-2">
+          <span className="label">morning brief</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={s.brief_at !== null} onChange={(e) => saveBrief(e.target.checked ? '07:00' : null)} />
+              <span>today's plan every morning at</span>
+            </label>
+            <input
+              type="time"
+              className="field !w-auto"
+              aria-label="morning brief time"
+              disabled={s.brief_at === null || busy}
+              value={s.brief_at ?? '07:00'}
+              onChange={(e) => e.target.value && saveBrief(e.target.value)}
+            />
+          </div>
+          <p className="dim">
+            &gt; times are in {s.time_zone === 'UTC' ? zone : s.time_zone}
+            {s.time_zone !== 'UTC' && s.time_zone !== zone && (
+              <>
+                {' '}
+                (this device is in {zone}:{' '}
+                <button type="button" className="link-btn" onClick={() => void run(() => api.putPushSettings({ time_zone: zone, brief_at: s.brief_at }))}>
+                  use that
+                </button>
+                )
+              </>
+            )}
+          </p>
+        </div>
+      )}
+    </Section>
   )
 }
 

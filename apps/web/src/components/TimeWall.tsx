@@ -14,6 +14,7 @@ import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
 import { KeyCap } from './KeyCap'
 import { GoogleImport } from './GoogleImport'
+import { ReminderChips } from './Reminders'
 
 // The time wall: a calendar the way Google's works, and a task list beside
 // it. Everything on it is an item (see lib/items): an event has a day, a
@@ -654,6 +655,7 @@ function CalendarEdit({ tag, cats, onClose }: { tag: string; cats: ReturnType<ty
   const [color, setColor] = useState<number | null>(now?.color ?? null)
   const [group, setGroup] = useState<CalendarGroup>(now?.group ?? 'me')
   const [tagColors, setTagColors] = useState<Record<string, number>>(now?.tag_colors ?? (shared ? DEFAULT_TAG_COLORS : {}))
+  const [reminders, setReminders] = useState<number[] | null>(now?.reminders ?? null)
   // The tags to colour: this calendar's own facets, or everyone's for "*".
   const facets = useMemo(() => {
     const out = new Set<string>(Object.keys(tagColors))
@@ -697,6 +699,8 @@ function CalendarEdit({ tag, cats, onClose }: { tag: string; cats: ReturnType<ty
             </label>
             <span className="label !m-0">colour</span>
             {swatches(color, setColor, 'colour')}
+            <span className="label !m-0">reminders for its items</span>
+            <ReminderChips value={reminders} onChange={setReminders} defaultLabel="usual" />
             <label className="flex flex-col gap-1">
               <span className="label !m-0">group</span>
               <select className="field" value={group} onChange={(e) => setGroup(e.target.value as CalendarGroup)}>
@@ -727,7 +731,7 @@ function CalendarEdit({ tag, cats, onClose }: { tag: string; cats: ReturnType<ty
             type="button"
             className="btn btn-sm btn-accent"
             disabled={save.isPending}
-            onClick={() => save.mutate({ tag, name: name.trim(), color, group, tag_colors: tagColors }, { onSuccess: onClose })}
+            onClick={() => save.mutate({ tag, name: name.trim(), color, group, tag_colors: tagColors, reminders: shared ? null : reminders }, { onSuccess: onClose })}
           >
             save
           </button>

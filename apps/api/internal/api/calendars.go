@@ -59,6 +59,13 @@ func checkCalendar(c *store.Calendar) string {
 	if !calendarGroups[c.Group] {
 		return "group is me, study, work or projects"
 	}
+	if c.Reminders != nil {
+		r, bad := cleanReminders(&c.Reminders)
+		if bad != "" {
+			return bad
+		}
+		c.Reminders = r
+	}
 	if len(c.TagColors) > 50 {
 		return "at most 50 colours by tag"
 	}

@@ -31,6 +31,7 @@ export function itemRoutes({ uuid, body, collections }) {
       color: null,
       tags: [],
       exceptions: {},
+      reminders: null,
       version: 1,
       created_at: now(),
       updated_at: now(),
@@ -182,12 +183,36 @@ export function itemRoutes({ uuid, body, collections }) {
     ['prismo', { tag: 'prismo', name: 'Prismo', color: 6, group: 'projects', tag_colors: {}, updated_at: now() }],
   ])
 
+  // Notifications: the mock keeps devices and settings but sends nothing
+  // (Web Push needs a real push service).
+  const push = { devices: [], settings: { time_zone: 'Europe/Vienna', brief_at: '07:00' } }
+
   return [
+    ['GET', /^\/v1\/push\/key$/, () => [200, { key: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' }]],
+    ['GET', /^\/v1\/push\/devices$/, () => [200, { devices: push.devices }]],
+    ['POST', /^\/v1\/push\/devices$/, async (req) => {
+      const b = await body(req)
+      const d = { id: uuid(), label: b.label ?? '', created_at: now() }
+      push.devices.push(d)
+      push.settings.time_zone = b.time_zone ?? push.settings.time_zone
+      return [201, d]
+    }],
+    ['DELETE', /^\/v1\/push\/devices\/([^/]+)$/, (req, m) => {
+      push.devices = push.devices.filter((d) => d.id !== m[1])
+      return [204]
+    }],
+    ['GET', /^\/v1\/push\/settings$/, () => [200, push.settings]],
+    ['PUT', /^\/v1\/push\/settings$/, async (req) => {
+      push.settings = await body(req)
+      return [200, push.settings]
+    }],
+    ['POST', /^\/v1\/push\/test$/, () => [200, { delivered: push.devices.length }]],
+    ['POST', /^\/v1\/push\/snooze$/, () => [204]],
     ['GET', /^\/v1\/calendars$/, () => [200, { calendars: [...calendars.values()] }]],
     ['PUT', /^\/v1\/calendars\/([^/]+)$/, async (req, m) => {
       const tag = decodeURIComponent(m[1])
       const b = await body(req)
-      const c = { tag, name: b.name ?? '', color: b.color ?? null, group: b.group || 'me', tag_colors: b.tag_colors ?? {}, updated_at: now() }
+      const c = { tag, name: b.name ?? '', color: b.color ?? null, group: b.group || 'me', tag_colors: b.tag_colors ?? {}, reminders: b.reminders ?? null, updated_at: now() }
       calendars.set(tag, c)
       return [200, c]
     }],

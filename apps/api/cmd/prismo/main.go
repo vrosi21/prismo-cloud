@@ -12,12 +12,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"prismocloud/internal/api"
 	"prismocloud/internal/blob"
 	"prismocloud/internal/config"
+	"prismocloud/internal/push"
 	"prismocloud/internal/store"
 	"prismocloud/internal/worker"
 )
@@ -35,6 +37,20 @@ func main() {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
 	}
+}
+
+// pushContact is who the push services may write to about our messages
+// (VAPID "sub"): the web app's own https address, never a person's mail.
+func pushContact(cfg config.Config) string {
+	for _, o := range cfg.CORSOrigins {
+		if strings.HasPrefix(o, "https://") && o != cfg.PublicURL {
+			return o
+		}
+	}
+	if strings.HasPrefix(cfg.PublicURL, "https://") {
+		return cfg.PublicURL
+	}
+	return "mailto:push@prismo.invalid"
 }
 
 func run(ctx context.Context, role string) error {
@@ -76,9 +92,20 @@ func run(ctx context.Context, role string) error {
 		slog.Warn("DEV_LOGIN=1: anyone who can reach this server can sign in without Google")
 	}
 
+	server := api.New(cfg, st, bl)
+	// Notifications: the push key is made on the first start and kept in the
+	// database; the runner sends reminders and the morning brief.
+	if keys, err := push.LoadKeys(ctx, st); err != nil {
+		slog.Warn("notifications are off: no push key", "err", err)
+	} else {
+		runner := push.NewRunner(st, keys, pushContact(cfg))
+		server.SetPush(keys, runner)
+		go runner.Run(ctx)
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(cfg, st, bl).Router(),
+		Handler:           server.Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	failed := make(chan error, 1)

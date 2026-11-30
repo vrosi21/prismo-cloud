@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,39 @@ func (o *optionalInt) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &o.Value)
 }
 
+// optionalInts tells a list left out from null (the default) and [] (none).
+type optionalInts struct {
+	Set   bool
+	Value *[]int32
+}
+
+func (o *optionalInts) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	return json.Unmarshal(b, &o.Value)
+}
+
+// cleanReminders sorts the minutes, drops doubles, and says what is wrong:
+// at most 5, from 0 (at the time) to 4 weeks before. nil stays nil.
+func cleanReminders(in *[]int32) ([]int32, string) {
+	if in == nil {
+		return nil, ""
+	}
+	out := []int32{}
+	for _, m := range *in {
+		if m < 0 || m > 4*7*24*60 {
+			return nil, "a reminder is 0 to 40320 minutes before"
+		}
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	if len(out) > 5 {
+		return nil, "at most 5 reminders"
+	}
+	slices.Sort(out)
+	return out, ""
+}
+
 // itemRequest is the body of a create or a change. A field left out stays
 // as it is; null clears it.
 type itemRequest struct {
@@ -73,6 +107,8 @@ type itemRequest struct {
 	RepeatUntil  optionalString  `json:"repeat_until"`
 	Color        optionalInt     `json:"color"`
 	Tags         *[]string       `json:"tags"`
+	// Minutes before to remind; null: the default, []: none.
+	Reminders optionalInts `json:"reminders"`
 	// The whole set of exceptions of a repeat; {} clears them.
 	Exceptions *map[string]store.Exception `json:"exceptions"`
 	Trashed    *bool                       `json:"trashed"`
@@ -135,6 +171,13 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 	}
 	if req.Exceptions != nil {
 		f.Exceptions = *req.Exceptions
+	}
+	if req.Reminders.Set {
+		r, bad := cleanReminders(req.Reminders.Value)
+		if bad != "" {
+			return bad
+		}
+		f.Reminders = r
 	}
 
 	// Asking for a time (or a length, a last day, a repeat) on something

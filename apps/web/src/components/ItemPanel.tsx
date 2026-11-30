@@ -14,6 +14,7 @@ import { Boundary } from './Boundary'
 import { Cube } from './sprites'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
+import { ReminderChips } from './Reminders'
 
 const NotebookEditor = lazy(() => import('./NotebookEditor'))
 
@@ -246,6 +247,12 @@ export function ItemForm({ item, onClose, full = false }: { item: Item; onClose?
           </Row>
           {item.repeat && <ThisOne item={item} />}
         </>
+      )}
+
+      {dated && (item.kind === 'task' || item.kind === 'event') && (
+        <Row label="remind">
+          <ReminderChips value={item.reminders ?? null} onChange={(reminders) => set({ reminders })} />
+        </Row>
       )}
 
       <Row label="colour">
