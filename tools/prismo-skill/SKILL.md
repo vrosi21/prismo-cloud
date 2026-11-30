@@ -22,6 +22,7 @@ node ~/.claude/skills/prismo/prismo.mjs <command> --as "<your session name>"
 | command | what |
 |---|---|
 | `check` | is it set up? (address and token come from the user's environment) |
+| `agenda [--from D] [--days 7] [--tag dsai] [--someday] [--json]` | the plan day by day, repeats and their exceptions worked out, late tasks first: read this before planning |
 | `list [--q text] [--kind task,event] [--tag dsai] [--from D --to D] [--folder a/b] [--pinned] [--done] [--json]` | find items; open ones only unless `--done` |
 | `get <id>` | one item in full (notes, board, links) |
 | `folders` | every folder, as paths |
@@ -39,7 +40,9 @@ Item fields: `title`, `body` (Markdown), `status` (`todo doing waiting done`, ta
 `date` (`2026-11-20`), `time` (`17:00`), `minutes`, `end_date`, `repeat`
 (`daily weekly monthly yearly`), `repeat_until`, `exceptions` (one appearance of a repeat
 moved, renamed or skipped: `{"2026-11-18": {"title": "rf lab 2"}, "2026-12-23": {"skip": true}}`),
-`color` (1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 purple), `tags`. The full rules,
+`color` (1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 purple), `tags`, `reminders`
+(minutes before it starts for a phone notification, `[10, 1440]`; `null` = the default:
+10 min before a timed event, at a task's time, 09:00 for a whole day; `[]` = none). The full rules,
 and how to write a board, are in [reference/bundle.md](reference/bundle.md).
 
 ## How the user organises things

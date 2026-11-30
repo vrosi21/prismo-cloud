@@ -4,6 +4,8 @@
 //
 //   node prismo.mjs list [--q text] [--kind task,event] [--tag dsai] [--from 2026-11-01 --to 2026-11-30]
 //                        [--folder school/dsai] [--pinned] [--done] [--json]
+//   node prismo.mjs agenda [--from 2026-11-30] [--days 7] [--tag dsai] [--someday] [--json]
+//                        (day by day, repeats worked out, late tasks first)
 //   node prismo.mjs get <id>
 //   node prismo.mjs folders
 //   node prismo.mjs create '<json>'          (or --file item.json; "folder": "a/b" picks or makes the folder)
@@ -14,6 +16,9 @@
 //   node prismo.mjs log "<what you did, in a sentence>" [--items id,id]
 //   node prismo.mjs ledger [--who name]
 //   node prismo.mjs check
+//
+// Item fields: see SKILL.md; "reminders": [10, 60] is minutes before (null:
+// the default, []: none).
 //
 // Every command takes --as <name>: who the ledger says made the change
 // (default: $PRISMO_SESSION, else the name of the current folder).
@@ -148,6 +153,66 @@ function line(it, paths) {
     .join('  ')
 }
 
+// ---------------------------------------------------------------- days
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const parse = (day) => new Date(`${day}T12:00:00`)
+const plusDays = (day, n) => {
+  const d = parse(day)
+  d.setDate(d.getDate() + n)
+  return iso(d)
+}
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const dayName = (day) => {
+  const d = parse(day)
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
+
+/**
+ * The days an item falls on from..to, exceptions applied: the same rules as
+ * the calendar (apps/web/src/lib/days.ts occurrences). A repeat skips the
+ * days a month does not have (no 31 november).
+ */
+function appearances(it, from, to) {
+  if (!it.date) return []
+  const out = []
+  const base = parse(it.date)
+  const span = it.end_date ? Math.round((parse(it.end_date) - base) / 86_400_000) : 0
+  const hi = plusDays(to, 31)
+  for (let n = 0; n < 2000; n++) {
+    let d = new Date(base)
+    if (it.repeat === 'daily') d.setDate(d.getDate() + n)
+    else if (it.repeat === 'weekly') d.setDate(d.getDate() + 7 * n)
+    else if (it.repeat === 'monthly') {
+      d = new Date(base.getFullYear(), base.getMonth() + n, base.getDate(), 12)
+      if (d.getDate() !== base.getDate()) continue
+    } else if (it.repeat === 'yearly') {
+      d = new Date(base.getFullYear() + n, base.getMonth(), base.getDate(), 12)
+      if (d.getDate() !== base.getDate()) continue
+    } else if (n > 0) break
+    const orig = iso(d)
+    if (orig > hi || (it.repeat_until && orig > it.repeat_until)) break
+    const x = it.repeat ? (it.exceptions ?? {})[orig] : undefined
+    if (!x?.skip) {
+      const date = x?.date ?? orig
+      const end = span ? plusDays(date, span) : date
+      if (end >= from && date <= to) {
+        out.push({ ...it, title: x?.title ?? it.title, time: x?.time ?? it.time, minutes: x?.minutes ?? it.minutes, day: date, end, orig })
+      }
+    }
+    if (!it.repeat) break
+  }
+  return out
+}
+
+const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+const span = (a) => {
+  if (!a.time) return a.end !== a.day ? `until ${dayName(a.end)}` : 'all day'
+  const [h, m] = a.time.split(':').map(Number)
+  return a.minutes ? `${a.time}-${hhmm(h * 60 + m + a.minutes)}` : a.time
+}
+
 // ---------------------------------------------------------------- commands
 
 const commands = {
@@ -173,6 +238,44 @@ const commands = {
     const paths = new Map((await folders()).map((f) => [f.id, f.path]))
     for (const it of items) console.log(line(it, paths))
     if (!items.length) console.log('(nothing)')
+  },
+
+  // The plan, day by day: what an assistant reads before planning anything.
+  async agenda() {
+    const from = flags.from || iso(new Date())
+    const days = Math.max(1, Math.min(60, Number(flags.days) || 7))
+    const to = plusDays(from, days - 1)
+    const tags = flags.tag ? String(flags.tag).split(',').map((t) => t.trim().toLowerCase()) : []
+    const fits = (it) => tags.every((t) => it.tags?.includes(t))
+    const q = new URLSearchParams({ from: plusDays(from, -60), to, someday: '1' })
+    const { items } = await call('GET', `/v1/items?${q}`)
+    const open = items.filter((it) => it.kind === 'task' || it.kind === 'event').filter(fits)
+    const late = open.filter((it) => it.kind === 'task' && it.status !== 'done' && !it.repeat && it.date && it.date < from)
+    const someday = open.filter((it) => it.kind === 'task' && it.status !== 'done' && !it.date)
+    const plan = []
+    for (const it of open) for (const a of appearances(it, from, to)) plan.push(a)
+    plan.sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? ''))
+    if (flags.json) return console.log(JSON.stringify({ from, to, late, days: plan, someday: flags.someday ? someday : someday.length }, null, 2))
+
+    const show = (a) => {
+      const box = a.kind === 'task' ? (a.status === 'done' ? '[x]' : '[ ]') : '   '
+      const cat = (a.tags ?? []).filter((t) => !t.startsWith('pin:') && !t.startsWith('gid:')).map((t) => `#${t}`).join(' ')
+      return `  ${box} ${span(a).padEnd(13)} ${a.title}${cat ? `  ${cat}` : ''}  ${a.id}`
+    }
+    if (late.length) {
+      console.log('late')
+      for (const it of late.sort((a, b) => a.date.localeCompare(b.date))) console.log(show({ ...it, day: it.date, end: it.end_date ?? it.date }) + `  (was ${dayName(it.date)})`)
+    }
+    for (let d = from; d <= to; d = plusDays(d, 1)) {
+      const list = plan.filter((a) => a.day <= d && a.end >= d)
+      console.log(`${dayName(d)}${d === iso(new Date()) ? ' (today)' : ''}`)
+      if (!list.length) console.log('      free')
+      for (const a of list) console.log(show(a))
+    }
+    if (flags.someday) {
+      console.log('no day')
+      for (const it of someday) console.log(show({ ...it, day: '', end: '' }).replace('all day      ', 'no day       '))
+    } else if (someday.length) console.log(`(${someday.length} open tasks with no day: --someday lists them)`)
   },
 
   async get() {
