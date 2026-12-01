@@ -1569,3 +1569,6 @@ input.board-group-label { width: 280px; height: auto; }
 .pick-box { position: absolute; top: 2px; right: 2px; z-index: 2; }
 .tg-day-name .pick-box { position: static; }
 .mg-cell[data-picked], .tg-day-name[data-picked] { background: color-mix(in srgb, var(--accent) 30%, var(--bg-deep)); }
+
+/* Behind the phone's own bars (edge to edge) the page's colour shows, not white. */
+html { background: var(--bg); }
