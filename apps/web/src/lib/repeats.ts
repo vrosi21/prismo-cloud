@@ -1,6 +1,7 @@
 import { api, type Exception, type Item, type ItemChange } from '../api'
 import { daysBetween, plusDays } from './days'
 import { createStore } from './store'
+import { record, snapshotOf } from './history'
 
 // Changing one appearance of a repeat, like a calendar app asks: only this
 // one, this one and the later ones, or all of them. "Only this one" is an
@@ -38,6 +39,21 @@ export const scopesFor = (item: Item): Scope[] => (item.kind === 'event' ? ['one
 export const SCOPE_LABEL: Record<Scope, string> = { one: 'only this one', later: 'this and later ones', all: 'all of them' }
 
 export async function moveAppearance(item: Item, orig: string, to: Where, scope: Scope): Promise<string> {
+  let copyId: string | null = null
+  const message = await moveOnce(item, orig, to, scope, (id) => (copyId = id))
+  const back = snapshotOf(item)
+  record({
+    label: `moved "${item.title || `untitled ${item.kind}`}", ${SCOPE_LABEL[scope]}`,
+    undo: async () => {
+      if (copyId) await api.trashItem(copyId)
+      await api.updateItem(item.id, back)
+    },
+    redo: () => moveOnce(item, orig, to, scope, (id) => (copyId = id)),
+  })
+  return message
+}
+
+async function moveOnce(item: Item, orig: string, to: Where, scope: Scope, madeCopy: (id: string) => void): Promise<string> {
   const ex = item.exceptions ?? {}
   if (scope === 'one') {
     const x: Exception = { ...ex[orig] }
@@ -61,7 +77,7 @@ export async function moveAppearance(item: Item, orig: string, to: Where, scope:
     return 'moved, all of them'
   }
   // The earlier ones, as they were, end the day before.
-  await api.createItem({
+  const copy = await api.createItem({
     kind: item.kind,
     title: item.title,
     collection_id: item.collection_id,
@@ -75,6 +91,7 @@ export async function moveAppearance(item: Item, orig: string, to: Where, scope:
     tags: item.tags,
     exceptions: clean(Object.fromEntries(Object.entries(ex).filter(([k]) => k < orig))),
   })
+  madeCopy(copy.id)
   const span = item.end_date ? daysBetween(item.date!, item.end_date) : 0
   await api.updateItem(item.id, {
     ...series,

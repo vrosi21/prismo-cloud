@@ -1551,3 +1551,5 @@ input.board-group-label { width: 280px; height: auto; }
 .ticket-sample .ticket-title { flex: none; }
 .ticket-sample { gap: 6px; align-items: center; flex-direction: row; }
 .ticket-sample { container-type: normal; }
+.history-buttons { display: flex; flex: none; gap: 4px; }
+.history-buttons .btn { min-width: 30px; font-family: var(--font-term); font-size: calc(20px * var(--ft)); line-height: 1; }

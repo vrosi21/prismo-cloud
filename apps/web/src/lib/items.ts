@@ -4,6 +4,7 @@ import { errorText, log } from './log'
 import { turnTo } from './room'
 import { WALLS } from './room'
 import { createStore } from './store'
+import { record, recordChange } from './history'
 
 // Everything about items the walls share: what they are called, the queries,
 // the changes, and which one is open where.
@@ -51,6 +52,17 @@ function patchLists(qc: QueryClient, id: string, change: ItemChange) {
   )
 }
 
+/** An item as the caches have it now: the full one if open, else from a list. */
+function cached(qc: QueryClient, id: string): Item | undefined {
+  const one = qc.getQueryData<Item>(['items', 'one', id])
+  if (one) return one
+  for (const [, list] of qc.getQueriesData<Item[]>({ queryKey: ['items', 'list'] })) {
+    const hit = list?.find((it) => it.id === id)
+    if (hit) return hit
+  }
+  return undefined
+}
+
 export function useItemChanges() {
   const qc = useQueryClient()
   const refresh = () => qc.invalidateQueries({ queryKey: ['items'] })
@@ -60,6 +72,11 @@ export function useItemChanges() {
       mutationFn: ({ item, linkFrom }: { item: ItemChange & { kind: ItemKind }; linkFrom?: string }) => api.createItem(item, linkFrom),
       onSuccess: (it) => {
         qc.setQueryData(['items', 'one', it.id], it)
+        record({
+          label: `made "${it.title || `untitled ${it.kind}`}"`,
+          undo: () => api.trashItem(it.id),
+          redo: () => api.updateItem(it.id, { trashed: false }),
+        })
         void refresh()
       },
       onError,
@@ -67,17 +84,31 @@ export function useItemChanges() {
     update: useMutation({
       mutationFn: ({ id, change }: { id: string; change: ItemChange }) => api.updateItem(id, change),
       onMutate: async ({ id, change }) => {
+        // How it was, for undo: taken before the lists show the change.
+        const before = cached(qc, id)
         await qc.cancelQueries({ queryKey: ['items', 'list'] })
         patchLists(qc, id, change)
+        return { before }
       },
-      onSuccess: (it) => qc.setQueryData(['items', 'one', it.id], it),
+      onSuccess: (it, { change }, ctx) => {
+        qc.setQueryData(['items', 'one', it.id], it)
+        if (ctx?.before) recordChange(ctx.before, change)
+      },
       onError,
       onSettled: refresh,
     }),
     trash: useMutation({
       mutationFn: (id: string) => api.trashItem(id),
-      onMutate: (id) => patchLists(qc, id, { trashed: true }),
-      onSuccess: () => log('ok', 'moved to the trash'),
+      onMutate: (id) => {
+        const before = cached(qc, id)
+        patchLists(qc, id, { trashed: true })
+        return { before }
+      },
+      onSuccess: (_, id, ctx) => {
+        log('ok', 'moved to the trash')
+        const name = ctx?.before ? `"${ctx.before.title || `untitled ${ctx.before.kind}`}"` : 'it'
+        record({ label: `trashed ${name}`, undo: () => api.updateItem(id, { trashed: false }), redo: () => api.trashItem(id) })
+      },
       onError,
       onSettled: refresh,
     }),
@@ -125,13 +156,25 @@ export function useWholeItem() {
       run(async () => {
         qc.setQueryData<Item>(['items', 'one', it.id], (old) => old && { ...old, collection_id: to })
         const cards = await ownCards(it)
-        await Promise.all([it, ...cards].map((x) => api.updateItem(x.id, { collection_id: to })))
+        const all = [it, ...cards]
+        await Promise.all(all.map((x) => api.updateItem(x.id, { collection_id: to })))
+        record({
+          label: `moved "${it.title || `untitled ${it.kind}`}" to another folder`,
+          undo: () => Promise.all(all.map((x) => api.updateItem(x.id, { collection_id: x.collection_id }))),
+          redo: () => Promise.all(all.map((x) => api.updateItem(x.id, { collection_id: to }))),
+        })
         return cards.length ? `moved, with its ${cards.length} cards` : 'moved'
       }),
     trash: (it: Item, withCards: boolean) =>
       run(async () => {
         const cards = withCards ? await ownCards(it) : []
-        await Promise.all([...cards, it].map((x) => api.trashItem(x.id)))
+        const all = [...cards, it]
+        await Promise.all(all.map((x) => api.trashItem(x.id)))
+        record({
+          label: `trashed "${it.title || `untitled ${it.kind}`}"`,
+          undo: () => Promise.all(all.map((x) => api.updateItem(x.id, { trashed: false }))),
+          redo: () => Promise.all(all.map((x) => api.trashItem(x.id))),
+        })
         return cards.length ? `in the trash, with its ${cards.length} cards` : 'moved to the trash'
       }),
     /** Out of the trash; a board brings back its own cards that are in there too. */

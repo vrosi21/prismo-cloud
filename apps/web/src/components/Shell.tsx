@@ -16,6 +16,7 @@ import { openItem } from '../lib/items'
 import { Menus } from './Menus'
 import { folderEntries, openMenu } from '../lib/menu'
 import { Room, WallTabs } from './Room'
+import { HistoryButtons } from './HistoryButtons'
 import { BmoFace, Cube, Twist, type Mood } from './sprites'
 import { turnTo } from '../lib/room'
 
@@ -168,6 +169,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </Link>
         {me.member ? <SearchBox key={params.get('q') ?? ''} initial={params.get('q') ?? ''} onSearch={search} /> : <span className="flex-1" />}
         <WallTabs where="top" />
+        {me.member && <HistoryButtons />}
         <button type="button" className="btn hidden lg:inline-flex" onClick={() => setPaletteOpen(true)} title="commands (Ctrl+K)">
           ctrl+k
         </button>
