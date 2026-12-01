@@ -15,7 +15,7 @@ import { Cube } from './sprites'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
 import { ReminderChips } from './Reminders'
-import { ownStyleOf, STYLES, typeOf, useLookOf, useTypes, withStyle, withType } from '../lib/types'
+import { ownStyleOf, STYLES, typeOf, useChapterColors, useLookOf, useTypes, withStyle, withType } from '../lib/types'
 import { TypeSample } from './TypesSheet'
 import { ItemRead } from './ItemRead'
 
@@ -396,13 +396,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** The item's text, saved as it is typed. */
 export function Notes({ item, compact }: { item: Item; compact: boolean }) {
   const saver = useContentSaver(item, 'body')
+  const chapterColors = useChapterColors()
   return (
     <div className="flex min-h-0 flex-col gap-2">
       <SaveNote state={saver.state} />
       {saver.conflict && <ConflictBar onMine={saver.keepMine} onTheirs={saver.takeTheirs} />}
       <Boundary what="editor">
         <Suspense fallback={<Cube size={32} label="loading the editor" />}>
-          <NotebookEditor value={saver.value} onChange={saver.change} compact={compact} />
+          <NotebookEditor value={saver.value} onChange={saver.change} compact={compact} chapterColors={chapterColors} />
         </Suspense>
       </Boundary>
     </div>

@@ -92,3 +92,13 @@ export function useLookOf() {
     [types, cals],
   )
 }
+
+/** Colours of notebook chapters, by the chapter name of the type they are for. */
+export function useChapterColors(): Record<string, number> {
+  const types = useTypes()
+  return useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const t of types.values()) if (t.chapter && t.color && !out[t.chapter.toLowerCase()]) out[t.chapter.toLowerCase()] = t.color
+    return out
+  }, [types])
+}

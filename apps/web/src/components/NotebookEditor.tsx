@@ -6,6 +6,9 @@ import Mathematics from '@tiptap/extension-mathematics'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
+import { Extension } from '@tiptap/core'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
@@ -22,6 +25,43 @@ interface Props {
   /** Smaller, for the side panel. */
   compact?: boolean
   placeholder?: string
+  /** Colours of chapters (a "## " heading) by name, lower case: 1..6. Others take one by order. */
+  chapterColors?: Record<string, number>
+}
+
+// Chapters: every "## " heading gets a coloured bar (a decoration, nothing
+// is added to the Markdown), and a strip at the top of a full page lists
+// them to jump to.
+const chapterKey = new PluginKey('chapters')
+export const chapterColor = (colors: Record<string, number> | undefined, name: string, i: number) => {
+  const c = colors?.[name.trim().toLowerCase()]
+  return `var(--c${c ?? (i % 6) + 1})`
+}
+const chaptersOf = (md: string) => md.split('\n').flatMap((l) => (/^## (.+)/.exec(l) ? [l.slice(3).trim()] : []))
+
+function chapterBars(colors: { current: Record<string, number> | undefined }) {
+  return Extension.create({
+    name: 'chapterBars',
+    addProseMirrorPlugins() {
+      return [
+        new Plugin({
+          key: chapterKey,
+          props: {
+            decorations(state) {
+              const marks: Decoration[] = []
+              let i = 0
+              state.doc.forEach((node, offset) => {
+                if (node.type.name === 'heading' && node.attrs.level === 2) {
+                  marks.push(Decoration.node(offset, offset + node.nodeSize, { class: 'nb-chapter', style: `--chapter: ${chapterColor(colors.current, node.textContent, i++)}` }))
+                }
+              })
+              return DecorationSet.create(state.doc, marks)
+            },
+          },
+        }),
+      ]
+    },
+  })
 }
 
 type Ask = { title: string; value: string; math?: boolean; onSave: (value: string) => void }
@@ -33,7 +73,11 @@ interface Block {
   run: (e: Editor) => void
 }
 
-export default function NotebookEditor({ value, onChange, editable = true, compact = false, placeholder = 'write here. "/" for blocks, $$x^2$$ for maths.' }: Props) {
+export default function NotebookEditor({ value, onChange, editable = true, compact = false, placeholder = 'write here. "/" for blocks, $$x^2$$ for maths.', chapterColors }: Props) {
+  const colors = useRef(chapterColors)
+  colors.current = chapterColors
+  const bars = useMemo(() => chapterBars(colors), [])
+  const page = useRef<HTMLDivElement>(null)
   const [source, setSource] = useState(false)
   // The Markdown shown while editing it by hand.
   const [sourceText, setSourceText] = useState('')
@@ -58,6 +102,7 @@ export default function NotebookEditor({ value, onChange, editable = true, compa
       TableHeader,
       TableCell,
       Placeholder.configure({ placeholder }),
+      bars,
       Mathematics.configure({
         katexOptions: { throwOnError: false },
         inlineOptions: {
@@ -96,6 +141,12 @@ export default function NotebookEditor({ value, onChange, editable = true, compa
     editor?.setEditable(editable)
   }, [editor, editable])
 
+  // New colours (the types came in): draw the bars again.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(chapterKey, true))
+  }, [editor, chapterColors])
+  const chapters = useMemo(() => (compact ? [] : chaptersOf(value)), [compact, value])
+
   const blocks = useMemo<Block[]>(
     () => [
       { id: 'h1', label: 'heading 1', hint: '#', run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run() },
@@ -130,6 +181,21 @@ export default function NotebookEditor({ value, onChange, editable = true, compa
   if (!editor) return null
   return (
     <div className={`notebook ${compact ? 'notebook-compact' : ''}`}>
+      {chapters.length > 1 && (
+        <nav className="nb-chapters" aria-label="chapters">
+          {chapters.map((c, i) => (
+            <button
+              key={`${c}-${i}`}
+              type="button"
+              className="nb-chapter-chip"
+              style={{ ['--chapter' as string]: chapterColor(chapterColors, c, i) }}
+              onClick={() => page.current?.querySelectorAll('.tiptap h2')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              {c}
+            </button>
+          ))}
+        </nav>
+      )}
       {editable && (
         <Toolbar
           editor={editor}
@@ -156,6 +222,7 @@ export default function NotebookEditor({ value, onChange, editable = true, compa
         />
       ) : (
         <div
+          ref={page}
           className="notebook-page"
           // A click below the text (or beside it) carries on writing at the end, like a page.
           onMouseDown={(e) => {
