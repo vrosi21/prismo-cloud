@@ -129,6 +129,15 @@ or "this one" in its panel) asks "only this one / this and later ones / all of t
 one can have its own title ("rf lab 2 + lab 1 defense") or be skipped. Cards and pins
 show the *next* appearance: a weekly lab that went by shows next week's.
 
+**Tickets** (tasks and events on the calendar) have a **type**: deadline, call, exam,
+lab call, consultation... made and changed under "types" (the calendar's panel, or
+Settings): a colour, a card style (bar, fill, outline, underline, dot) and the notebook
+chapter its notes go under. A ticket can set its own colour and card. A ticket is moved
+by its 6-dot grip; a press opens it to read, "edit" changes it. ↶ ↷ in the top bar (and
+Ctrl+Z / Ctrl+Y) undo and redo changes. "cut out" picks days to see only those. A
+ticket's notes go into a notebook (its course's, or one made with the first words), a
+chapter per type and an entry per appearance.
+
 **Calendars** come from tags, with nothing to set up: a plain tag (`dsai`) is a
 calendar, a `key:value` tag (`course:mai3`, `type:exam`) a filter inside it. The
 calendar lists them like Google's: switch one off, show one "only", or open it to switch

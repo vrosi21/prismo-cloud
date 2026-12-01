@@ -335,7 +335,25 @@ screen switching camera feeds: no swing, at most a moment of static.
   stuck on its leftover-socket error; CI runs both on push). Waiting on the
   user: the Apps Script's triggers deleted, a Google Takeout, push.
 
+- Step 20 (2026-12-01, user: cards look weird, types they make, undo,
+  view/edit window, cut-out, notes per ticket; plan in
+  ~/.claude/plans/unified-sleeping-forest.md). Done, not pushed:
+  - types (migration 0015, `/v1/types`, `components/TypesSheet.tsx`,
+    `lib/types.ts`), a ticket's own card style as the hidden tag `style:`;
+  - one card `components/Ticket.tsx` (grip-only drag, own tick box, the
+    calendar tag, fade and "more", day popover); smooth look off;
+  - view/edit window (`components/ItemRead.tsx`, `ItemDrawer`), `openItemAs`;
+  - undo/redo `lib/history.ts`, `components/HistoryButtons.tsx`;
+  - notes per ticket `lib/notes.ts`, `components/TicketNotes.tsx`, chapter
+    bars and strip in `NotebookEditor.tsx`;
+  - cut-out view in `TimeWall.tsx`.
+  Data: the thursday "lugd lab" is the lugd consultation; aai consultation
+  added (mon 12-17). Smoke 242/242.
+
 ## Ideas for next time
+
+- **Work planner** (user, 2026-12-01, "don't plan yet"): availability,
+  focus blocks with few context switches, break reminders with a sound.
 
 - **Reminders and notifications** (next round, user 2026-11-22): desktop
   and phone, the server keeps the schedule (worker job), web push to the
