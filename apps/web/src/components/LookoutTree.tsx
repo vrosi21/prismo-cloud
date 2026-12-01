@@ -30,10 +30,12 @@ interface Props {
   /** The folder new ones and imports go in. */
   target: string | null
   onTarget: (id: string | null) => void
+  /** Open a folder in the lookout's main area. */
+  onOpenFolder: (id: string) => void
   when: (at: string) => string
 }
 
-export function LookoutTree({ items, open, target, onTarget, when }: Props) {
+export function LookoutTree({ items, open, target, onTarget, onOpenFolder, when }: Props) {
   const tree = useFolderTree()
   const itemEntries = useItemEntries()
   const [shut, setShutState] = useState(loadShut)
@@ -109,13 +111,14 @@ export function LookoutTree({ items, open, target, onTarget, when }: Props) {
         <li key={n.id}>
           <div
             className="tree-folder"
-            aria-current={target === n.id || undefined}
+            aria-current={open === `folder:${n.id}` || undefined}
+            data-target={target === n.id || undefined}
             onContextMenu={(e) => openMenu(e, folderEntries(n.id, [{ label: target === n.id ? 'new ones go to the top again' : 'new ones and imports go here', run: () => onTarget(target === n.id ? null : n.id) }, 'sep']))}
           >
             <button type="button" className="tree-toggle" onClick={() => setShut(n.id, !isShut)} aria-label={isShut ? `open ${n.name}` : `close ${n.name}`} aria-expanded={!isShut}>
               {isShut ? '+' : '-'}
             </button>
-            <button type="button" className="tree-name" onClick={() => onTarget(target === n.id ? null : n.id)} title="new ones and imports go here">
+            <button type="button" className="tree-name" onClick={() => onOpenFolder(n.id)} title={`open ${n.name}${target === n.id ? ' (new ones go here)' : ''}`}>
               {n.name}
             </button>
             {c && c.items > 0 && <span className="dim text-[length:calc(16px*var(--ft))]">{c.items}</span>}

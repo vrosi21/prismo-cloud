@@ -5,9 +5,9 @@ when, and what is open: HANDOVER.md.
 
 ## Prismo board
 
-This project's board is **"prismo roadmap"**, in Prismo's folder `projects`. Keep it current:
+This project's board is **"prismo roadmap"**, in Prismo's folder `projects/prismo`. Keep it current:
 - At the start of a session: `/prismo` (or `node ~/.claude/skills/prismo/prismo.mjs check --as prismo-cloud`),
-  then `list --folder projects --tag prismo` to see where things stand.
+  then `list --folder projects/prismo` to see where things stand.
 - When work starts, finishes or gets blocked: update its card (status doing / done / waiting).
 - New work that will take more than one session: add a task card for it (tags `prismo`, `area:<part>`).
 - Once per session: one `log` line saying what changed.

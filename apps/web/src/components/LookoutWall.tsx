@@ -18,6 +18,7 @@ import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
 import { Pinned } from './Pinned'
 import { Ledger } from './Ledger'
+import { FOLDER, FolderView, folderKey } from './FolderView'
 
 /** What the lookout shows for the ledger instead of an item. */
 export const LEDGER = 'ledger'
@@ -158,7 +159,9 @@ export function LookoutWall() {
             ))}
           </ul>
         ) : (
-          !isPending && <LookoutTree items={list} open={open} target={into} onTarget={(id) => pickFolder(id ?? '')} when={when} />
+          !isPending && (
+            <LookoutTree items={list} open={open} target={into} onTarget={(id) => pickFolder(id ?? '')} onOpenFolder={(id) => lookout.set(folderKey(id))} when={when} />
+          )
         )}
       </aside>
 
@@ -168,7 +171,7 @@ export function LookoutWall() {
             <button type="button" className="btn btn-sm" aria-expanded={browse} onClick={() => setBrowse(true)}>
               browse
             </button>
-            <span className="min-w-0 flex-1 truncate">{open === LEDGER ? 'ledger' : open ? '' : 'pinned board'}</span>
+            <span className="min-w-0 flex-1 truncate">{open === LEDGER ? 'ledger' : open?.startsWith(FOLDER) ? 'folder' : open ? '' : 'pinned board'}</span>
             <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('notebook')}>
               + notebook
             </button>
@@ -176,6 +179,8 @@ export function LookoutWall() {
         )}
         {open === LEDGER ? (
           <Ledger />
+        ) : open?.startsWith(FOLDER) ? (
+          <FolderView key={open} id={open.slice(FOLDER.length) || null} />
         ) : open ? (
           <Page key={open} id={open} />
         ) : (
