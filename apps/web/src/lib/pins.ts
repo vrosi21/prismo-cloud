@@ -16,5 +16,8 @@ export const withPin = (tags: string[], section: string | null) => [
   ...(section ? [`${PIN}${section.trim().toLowerCase()}`] : []),
 ]
 
+/** The pinboard an item is on: its calendar's, all projects on one. */
+export const boardOf = (tag: string, group: string) => (group === 'projects' ? 'projects' : tag || 'other')
+
 /** Every section in use, in order. */
 export const sectionsOf = (items: Item[]) => [...new Set(items.map(pinOf).filter((s): s is string => Boolean(s)))].sort()

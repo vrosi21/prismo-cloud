@@ -4,6 +4,7 @@ import { openItemAs, titleOf, useItemChanges } from '../lib/items'
 import { plainExcerpt } from '../lib/minimd'
 import { openAt } from '../lib/repeats'
 import { useLookOf } from '../lib/types'
+import { FacetChip } from './FacetChip'
 
 // A ticket: one appearance of a task or event, as a card. The same card in
 // month cells, all-day rows, the hours of a day, the agenda and the day
@@ -84,6 +85,7 @@ export function Ticket({ o, variant, onGrip, onMenu, showTime = true, bare = fal
   const title = titleOf(it)
   const done = it.status === 'done'
   const desc = variant === 'chip' ? '' : plainExcerpt(it.excerpt ?? '', 160)
+  const course = (it.tags ?? []).find((t) => t.startsWith('course:')) ?? null
   const box = useRef<HTMLDivElement>(null)
   const [clipped, setClipped] = useState<false | 'shadow' | 'more'>(false)
 
@@ -118,7 +120,8 @@ export function Ticket({ o, variant, onGrip, onMenu, showTime = true, bare = fal
         <span className="ticket-dot" aria-hidden />
         {variant === 'chip' && showTime && it.time && <span className="ticket-time">{it.time}</span>}
         <span className="ticket-title">{title}</span>
-        {variant === 'chip' && look.calendar && (
+        {variant === 'chip' && course && <FacetChip tag={course} calendar={look.calendar?.tag ?? null} />}
+        {variant === 'chip' && !course && look.calendar && (
           <span className="ticket-cal" style={look.calendar.color ? ({ '--cc': `var(--c${look.calendar.color})` } as CSSProperties) : undefined}>
             {look.calendar.tag}
           </span>
@@ -127,6 +130,7 @@ export function Ticket({ o, variant, onGrip, onMenu, showTime = true, bare = fal
       {variant !== 'chip' && (
         <div className="ticket-meta">
           <span className="ticket-time">{whenOf(o)}</span>
+          {course && <FacetChip tag={course} calendar={look.calendar?.tag ?? null} />}
           {look.type && <span>{look.type.name}</span>}
           {look.calendar && (
             <span className="ticket-cal" style={look.calendar.color ? ({ '--cc': `var(--c${look.calendar.color})` } as CSSProperties) : undefined}>

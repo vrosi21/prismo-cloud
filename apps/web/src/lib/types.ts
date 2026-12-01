@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Item, type ItemType, type TypeStyle } from '../api'
 import { NONE, topsOf } from './categories'
 import { useCalendars } from './calendars'
+import { useItems } from './items'
 
 // Types of tickets (deadline, call, exam...): the owner makes and changes
 // them (/v1/types). An item has one through its tag "type:<key>"; the type
@@ -101,4 +102,40 @@ export function useChapterColors(): Record<string, number> {
     for (const t of types.values()) if (t.chapter && t.color && !out[t.chapter.toLowerCase()]) out[t.chapter.toLowerCase()] = t.color
     return out
   }, [types])
+}
+
+/**
+ * The colour of a "key:value" tag inside a calendar (a course in DSAI): the
+ * calendar's own setting ("colours by tag" in its edit sheet), else one by
+ * the tag's place among its siblings, so each course has its own. The
+ * border is the calendar's colour: every DSAI course shares it.
+ */
+export function useFacetColors() {
+  const cals = useCalendars()
+  const { data: items = [] } = useItems({})
+  const siblings = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const it of items) {
+      const top = topsOf(it).find((t) => t !== NONE)
+      if (!top) continue
+      for (const t of it.tags ?? []) {
+        if (!t.includes(':') || t.startsWith('pin:') || t.startsWith('gid:') || t.startsWith('style:') || t.startsWith('type:')) continue
+        const key = `${top}|${t.slice(0, t.indexOf(':'))}`
+        const list = m.get(key) ?? []
+        if (!list.includes(t)) m.set(key, [...list, t])
+      }
+    }
+    for (const list of m.values()) list.sort()
+    return m
+  }, [items])
+  return useCallback(
+    (calendar: string | null, tag: string): { color: number; border: number | null } => {
+      const cal = calendar ? cals.get(calendar) : undefined
+      const own = cal?.tag_colors?.[tag]
+      const list = calendar ? (siblings.get(`${calendar}|${tag.slice(0, tag.indexOf(':'))}`) ?? []) : []
+      const at = Math.max(0, list.indexOf(tag))
+      return { color: own ?? (at % 6) + 1, border: cal?.color ?? null }
+    },
+    [cals, siblings],
+  )
 }

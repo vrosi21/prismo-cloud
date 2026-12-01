@@ -5,7 +5,9 @@ import { NONE, topsOf } from '../lib/categories'
 import { nextOf, over, relDay, type Occurrence } from '../lib/days'
 import { openOnLookout, titleOf, useItemChanges, useItems } from '../lib/items'
 import { errorText, log } from '../lib/log'
-import { pinOf, withPin } from '../lib/pins'
+import { boardOf, pinOf, withPin } from '../lib/pins'
+import { useGroupOf } from '../lib/calendars'
+import { FacetChip } from './FacetChip'
 import { openMenu } from '../lib/menu'
 import { useItemEntries } from './Menus'
 import { Cube, Prismo } from './sprites'
@@ -33,8 +35,26 @@ function order(a: Pin, b: Pin): number {
   return rank(a.it) - rank(b.it) || titleOf(a.it).localeCompare(titleOf(b.it), undefined, { numeric: true })
 }
 
-export function Pinned() {
+/** The pinboards there are (dsai, personal, projects...) and how many pins each has. */
+export function usePinboards() {
+  const { data: all = [] } = useItems({})
+  const groupOf = useGroupOf(all)
+  return useMemo(() => {
+    const m = new Map<string, number>()
+    for (const it of all) {
+      if (!pinOf(it)) continue
+      const cat = topsOf(it)[0]
+      const b = boardOf(cat === NONE ? '' : cat, cat === NONE ? '' : groupOf(cat))
+      m.set(b, (m.get(b) ?? 0) + 1)
+    }
+    return [...m].sort(([a], [b]) => (a === 'other' ? 1 : b === 'other' ? -1 : a.localeCompare(b)))
+  }, [all, groupOf])
+}
+
+/** A pinboard: one category's pins (board), or every pin (null). */
+export function Pinned({ board = null }: { board?: string | null }) {
   const { data: all = [], isPending } = useItems({})
+  const groupOf = useGroupOf(all)
   const { update } = useItemChanges()
   const itemEntries = useItemEntries()
   const qc = useQueryClient()
@@ -47,6 +67,7 @@ export function Pinned() {
       const next = nextOf(it)
       const done = it.status === 'done' || (it.date !== null && (next === null || (!it.repeat && over(next))))
       const cat = topsOf(it)[0]
+      if (board && boardOf(cat === NONE ? '' : cat, cat === NONE ? '' : groupOf(cat)) !== board) continue
       const sections = m.get(cat) ?? new Map<string, Pin[]>()
       sections.set(section, [...(sections.get(section) ?? []), { it, next, done }])
       m.set(cat, sections)
@@ -54,7 +75,7 @@ export function Pinned() {
     return [...m]
       .sort(([a], [b]) => (a === NONE ? 1 : b === NONE ? -1 : a.localeCompare(b)))
       .map(([cat, sections]) => [cat, [...sections].sort(([a], [b]) => a.localeCompare(b)).map(([s, pins]) => [s, pins.sort(order)] as const)] as const)
-  }, [all])
+  }, [all, board, groupOf])
 
   const unpin = async (pins: Pin[]) => {
     try {
@@ -72,13 +93,17 @@ export function Pinned() {
     return (
       <div className="panel px-raised lookout-empty">
         <Prismo />
-        <p>&gt; nothing pinned yet. open a task, an event or a notebook: details &gt; pinned puts it here, in a section of your choice.</p>
+        <p>
+          &gt; nothing pinned {board ? `on the ${board} pinboard ` : ''}yet. open a task, an event or a notebook: edit &gt; pinned puts it here, in a section of your
+          choice.
+        </p>
         <p className="dim">notebooks take markdown and latex ($x^2$), and type like a normal editor. boards are endless canvases of notes, cards and arrows.</p>
       </div>
     )
 
   return (
-    <div className="pins panel px-raised" aria-label="pinned">
+    <div className="pins panel px-raised" aria-label={board ? `pinboard ${board}` : 'pinned'}>
+      {board && <h1 className="uppercase">pinboard: {board}</h1>}
       {cats.map(([cat, sections]) => (
         <section key={cat || 'none'} className="flex flex-col gap-3">
           <h2 className="uppercase">{cat || 'no category'}</h2>
@@ -129,7 +154,7 @@ function PinRow({ p, onToggle, onMenu }: { p: Pin; onToggle: () => void; onMenu:
         {own && <span className="dim"> · {titleOf(it)}</span>}
       </button>
       <span className="pin-meta">
-        {course && <span className="tag-chip">{course}</span>}
+        {course && <FacetChip tag={`course:${course}`} calendar={topsOf(it)[0] || null} />}
         {type && (
           <span className="tag-chip" style={it.color ? ({ '--chip': `var(--c${it.color})` } as CSSProperties) : undefined}>
             {type}

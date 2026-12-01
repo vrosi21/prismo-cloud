@@ -1587,3 +1587,17 @@ html { background: var(--bg); }
   .folder-view-head, .folder-view-body { padding: 10px; }
 }
 
+
+/* A course (any key:value tag) as a chip: its own colour, its calendar's border. */
+.facet-chip {
+  --fc: var(--accent);
+  --fb: var(--line);
+  flex: none;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--fc) 35%, var(--panel));
+  box-shadow: inset 0 0 0 2px var(--fb);
+  color: var(--ink);
+  font-size: calc(14px * var(--ft));
+  line-height: 1.35;
+  white-space: nowrap;
+}

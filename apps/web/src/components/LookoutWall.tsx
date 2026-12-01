@@ -16,12 +16,14 @@ import { FolderPick } from './FolderPick'
 import { LookoutTree } from './LookoutTree'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
-import { Pinned } from './Pinned'
+import { Pinned, usePinboards } from './Pinned'
 import { Ledger } from './Ledger'
 import { FOLDER, FolderView, folderKey } from './FolderView'
 
 /** What the lookout shows for the ledger instead of an item. */
 export const LEDGER = 'ledger'
+/** The lookout value of one pinboard: "pins:dsai". */
+export const PINS = 'pins:'
 import { Cube, KindIcon } from './sprites'
 
 const Board = lazy(() => import('./Board'))
@@ -41,6 +43,7 @@ function savedFolder(): string {
 
 export function LookoutWall() {
   const open = useStore(lookout)
+  const boards = usePinboards()
   const narrow = useNarrow()
   // On a phone the list is a drawer; opening anything from it closes it.
   const [browse, setBrowse] = useState(false)
@@ -124,12 +127,26 @@ export function LookoutWall() {
           <span className="label">new ones &amp; imports go in</span>
           <FolderPick value={into} onPick={(id) => pickFolder(id ?? '')} />
         </div>
-        <button type="button" className="lookout-row" aria-current={open === null || undefined} onClick={() => lookout.set(null)} data-nav-item>
-          <span className="kind-tag" data-kind="pinned">
-            pinned
-          </span>
-          <span className="min-w-0 flex-1 truncate">the pinned board</span>
-        </button>
+        <div className="flex flex-col">
+          <button type="button" className="lookout-row" aria-current={open === null || undefined} onClick={() => lookout.set(null)} data-nav-item>
+            <span className="kind-tag" data-kind="pinned">
+              pinned
+            </span>
+            <span className="min-w-0 flex-1 truncate">all pins</span>
+          </button>
+          {boards.length > 0 && (
+            <ul className="tree-in pinboards" aria-label="pinboards">
+              {boards.map(([b, n]) => (
+                <li key={b}>
+                  <button type="button" className="lookout-row" aria-current={open === `${PINS}${b}` || undefined} onClick={() => lookout.set(`${PINS}${b}`)} data-nav-item>
+                    <span className="min-w-0 flex-1 truncate">{b}</span>
+                    <span className="dim text-[length:calc(15px*var(--ft))]">{n}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <button type="button" className="lookout-row" aria-current={open === LEDGER || undefined} onClick={() => lookout.set(LEDGER)} data-nav-item>
           <span className="kind-tag" data-kind="pinned">
             ledger
@@ -171,7 +188,9 @@ export function LookoutWall() {
             <button type="button" className="btn btn-sm" aria-expanded={browse} onClick={() => setBrowse(true)}>
               browse
             </button>
-            <span className="min-w-0 flex-1 truncate">{open === LEDGER ? 'ledger' : open?.startsWith(FOLDER) ? 'folder' : open ? '' : 'pinned board'}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {open === LEDGER ? 'ledger' : open?.startsWith(FOLDER) ? 'folder' : open?.startsWith(PINS) ? `pinboard ${open.slice(PINS.length)}` : open ? '' : 'all pins'}
+            </span>
             <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('notebook')}>
               + notebook
             </button>
@@ -179,6 +198,8 @@ export function LookoutWall() {
         )}
         {open === LEDGER ? (
           <Ledger />
+        ) : open?.startsWith(PINS) ? (
+          <Pinned key={open} board={open.slice(PINS.length)} />
         ) : open?.startsWith(FOLDER) ? (
           <FolderView key={open} id={open.slice(FOLDER.length) || null} />
         ) : open ? (

@@ -12,6 +12,7 @@ import { useLookOf } from '../lib/types'
 import { useItemEntries } from './Menus'
 import { ticketColor, whenOf } from './Ticket'
 import { TicketNotes } from './TicketNotes'
+import { FacetChip } from './FacetChip'
 
 // An item to read: what it is, when, its text, what it links to, its
 // notes. "edit" turns the same window into the form (ItemForm).
@@ -100,9 +101,7 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
           {item.status === 'doing' || item.status === 'waiting' ? <span className="status-pill">{item.status}</span> : null}
           {pin && <span className="tag-chip">pinned in {pin}</span>}
           {facets.map((f) => (
-            <span key={f} className="tag-chip">
-              {f}
-            </span>
+            <FacetChip key={f} tag={f} calendar={look.calendar?.tag ?? null} showKey={!f.startsWith('course:')} />
           ))}
         </div>
       )}
