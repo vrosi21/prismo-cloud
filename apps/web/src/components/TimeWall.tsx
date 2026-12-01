@@ -81,6 +81,31 @@ export function TimeWall() {
   const [agendaDays, setAgendaDays] = useState(AGENDA_STEP)
   const [filters, setFilters] = useState(false)
   const [importing, setImporting] = useState(false)
+  // The cut-out: days picked one by one (shift picks a run), then shown on
+  // their own, side by side. Not remembered.
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [cut, setCut] = useState<string[] | null>(null)
+  const lastPick = useRef<string | null>(null)
+  const MAX_CUT = 10
+  const pressDay = (day: string, e: { shiftKey: boolean }) => {
+    setPicked((now) => {
+      const from = lastPick.current
+      if (e.shiftKey && from) {
+        const [a, b] = from < day ? [from, day] : [day, from]
+        const run: string[] = []
+        for (let d = a; d <= b && run.length < 62; d = plusDays(d, 1)) run.push(d)
+        return [...new Set([...now, ...run])].sort()
+      }
+      return now.includes(day) ? now.filter((d) => d !== day) : [...now, day].sort()
+    })
+    lastPick.current = day
+  }
+  const stopPicking = () => {
+    setPicking(false)
+    setPicked([])
+    lastPick.current = null
+  }
   const [layout, setLayoutState] = useState<Layout>(() => remembered('prismo.cal.layout', '2x2', LAYOUTS.map((l) => l.id)))
   const [anchor, setAnchor] = useState(today)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -96,6 +121,7 @@ export function TimeWall() {
 
   // The days on screen, and the first and last day to ask the server for.
   const { days, from, to, title } = useMemo(() => {
+    if (cut) return { days: cut, from: cut[0], to: cut[cut.length - 1], title: `${cut.length} days cut out` }
     const a = parse(anchor)
     if (view === 'agenda') {
       const end = plusDays(anchor, agendaDays - 1)
@@ -130,7 +156,7 @@ export function TimeWall() {
           ? `${s.getDate()} - ${e.getDate()} ${MONTHS[s.getMonth()]} ${s.getFullYear()}`
           : `${s.getDate()} ${MONTHS[s.getMonth()].slice(0, 3)} - ${e.getDate()} ${MONTHS[e.getMonth()].slice(0, 3)} ${e.getFullYear()}`
     return { days: list, from: list[0], to: list[n - 1], title: t }
-  }, [anchor, view, lay.count, agendaDays])
+  }, [anchor, view, lay.count, agendaDays, cut])
 
   const { data: all = [], isError } = useItems({ from, to, someday: true })
   // What the category filter lets through.
@@ -277,24 +303,63 @@ export function TimeWall() {
               + new
             </button>
           )}
+          {!cut && !picking && ['3day', 'week', 'month', 'months', 'day'].includes(view) && (
+            <button type="button" className="btn btn-sm" onClick={() => setPicking(true)} title="pick days and see only those">
+              cut out
+            </button>
+          )}
         </div>
+        {picking && (
+          <div className="cut-bar">
+            <span>
+              &gt; pick days: press one, shift for a run. <b className="font-normal">{picked.length}</b> picked
+              {picked.length > MAX_CUT ? ` (the first ${MAX_CUT} show)` : ''}
+            </span>
+            <span className="flex-1" />
+            <button
+              type="button"
+              className="btn btn-sm btn-accent"
+              disabled={picked.length === 0}
+              onClick={() => {
+                setCut(picked.slice(0, MAX_CUT))
+                stopPicking()
+              }}
+            >
+              show {Math.min(picked.length, MAX_CUT) || ''} days
+            </button>
+            <button type="button" className="btn btn-sm" onClick={stopPicking}>
+              cancel
+            </button>
+          </div>
+        )}
+        {cut && (
+          <div className="cut-bar">
+            <span>&gt; only {cut.map((d) => short(d)).join(', ')}</span>
+            <span className="flex-1" />
+            <button type="button" className="btn btn-sm" onClick={() => setCut(null)}>
+              back
+            </button>
+          </div>
+        )}
         {isError && <p className="text-danger">&gt; the calendar could not be loaded.</p>}
 
         <div className="time-view" onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
-          {view === 'agenda' ? (
+          {cut ? (
+            <TimeGrid key={`cut-${cut.join()}`} days={cut} occ={occ} onDraft={setDraft} />
+          ) : view === 'agenda' ? (
             <Agenda from={from} to={to} occ={occ} onMore={moreDays} />
           ) : view === 'tasks' ? (
             <TasksView items={items} anchor={anchor} />
           ) : view === 'month' ? (
-            <MonthGrid {...monthStart(anchor)} occ={occ} onDraft={setDraft} onDay={openDay} />
+            <MonthGrid {...monthStart(anchor)} occ={occ} onDraft={setDraft} onDay={openDay} pick={picking ? { days: new Set(picked), press: pressDay } : undefined} />
           ) : view === 'months' ? (
             <div className="months" style={{ gridTemplateColumns: `repeat(${lay.cols}, minmax(0, 1fr))` }}>
               {Array.from({ length: lay.count }, (_, i) => (
-                <MonthGrid key={i} {...monthStart(addMonths(anchor, i))} occ={occ} onDraft={setDraft} onDay={openDay} compact />
+                <MonthGrid key={i} {...monthStart(addMonths(anchor, i))} occ={occ} onDraft={setDraft} onDay={openDay} compact pick={picking ? { days: new Set(picked), press: pressDay } : undefined} />
               ))}
             </div>
           ) : (
-            <TimeGrid key={`${view}-${days[0]}`} days={days} occ={occ} onDraft={setDraft} />
+            <TimeGrid key={`${view}-${days[0]}`} days={days} occ={occ} onDraft={setDraft} pick={picking ? { days: new Set(picked), press: pressDay } : undefined} />
           )}
         </div>
       </div>

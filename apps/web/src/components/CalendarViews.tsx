@@ -33,6 +33,26 @@ export interface Draft {
 interface ViewProps {
   occ: Occurrence[]
   onDraft: (d: Draft) => void
+  /** Picking days for a cut-out: which are picked, and a press on one. */
+  pick?: { days: Set<string>; press: (day: string, e: { shiftKey: boolean }) => void }
+}
+
+/** The box on a day while picking days for a cut-out. */
+function PickBox({ day, pick }: { day: string; pick: NonNullable<ViewProps['pick']> }) {
+  return (
+    <input
+      type="checkbox"
+      className="pick-box"
+      checked={pick.days.has(day)}
+      aria-label={`pick ${short(day)}`}
+      onClick={(e) => {
+        e.stopPropagation()
+        e.preventDefault()
+        pick.press(day, e)
+      }}
+      onChange={() => {}}
+    />
+  )
 }
 
 type OnMenu = (e: ReactMouseEvent, o: Occurrence) => void
@@ -191,7 +211,7 @@ function place(list: Occurrence[]): Placed[] {
   return items
 }
 
-export function TimeGrid({ days, occ, onDraft }: ViewProps & { days: string[] }) {
+export function TimeGrid({ days, occ, onDraft, pick }: ViewProps & { days: string[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   const now = useNow()
   const drop = useDropChange()
@@ -271,7 +291,8 @@ export function TimeGrid({ days, occ, onDraft }: ViewProps & { days: string[] })
       <div className="tg-head" style={cols}>
         <span />
         {days.map((d) => (
-          <div key={d} className="tg-day-name" data-today={d === today() || undefined}>
+          <div key={d} className="tg-day-name" data-today={d === today() || undefined} data-picked={pick?.days.has(d) || undefined}>
+            {pick && <PickBox day={d} pick={pick} />}
             <span>{DAYS[weekday(parse(d))].slice(0, 3)}</span>
             <b>{parse(d).getDate()}</b>
           </div>
@@ -374,6 +395,7 @@ export function MonthGrid({
   onDraft,
   onDay,
   compact = false,
+  pick,
 }: ViewProps & { year: number; month: number; onDay: (day: string) => void; compact?: boolean }) {
   const days = useMemo(() => monthGrid(year, month).map(iso), [year, month])
   const drop = useDropChange()
@@ -408,8 +430,15 @@ export function MonthGrid({
               data-other={other || undefined}
               data-today={day === t || undefined}
               data-drop={(drag?.moved && drag.date === day) || undefined}
-              onClick={(e) => e.target === e.currentTarget && (narrow ? onDay(day) : onDraft({ date: day, time: null, minutes: null, x: e.clientX, y: e.clientY }))}
+              data-picked={pick?.days.has(day) || undefined}
+              onClick={(e) => {
+                if (e.target !== e.currentTarget) return
+                if (pick) pick.press(day, e)
+                else if (narrow) onDay(day)
+                else onDraft({ date: day, time: null, minutes: null, x: e.clientX, y: e.clientY })
+              }}
             >
+              {pick && <PickBox day={day} pick={pick} />}
               <button type="button" className="mg-num" onClick={() => onDay(day)} title={`open ${short(day)}`}>
                 {parse(day).getDate()}
               </button>

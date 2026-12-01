@@ -1562,3 +1562,10 @@ input.board-group-label { width: 280px; height: auto; }
 .nb-chapters { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px; }
 .nb-chapter-chip { padding: 2px 10px; background: color-mix(in srgb, var(--chapter) 22%, var(--panel)); box-shadow: inset 3px 0 0 0 var(--chapter); color: var(--ink); font-size: calc(17px * var(--ft)); cursor: pointer; }
 .nb-chapter-chip:hover { background: color-mix(in srgb, var(--chapter) 40%, var(--panel)); }
+
+/* --- The cut-out: picking days, then only those (TimeWall.tsx) ---------------- */
+.cut-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg-deep); font-size: calc(17px * var(--ft)); }
+.mg-cell { position: relative; }
+.pick-box { position: absolute; top: 2px; right: 2px; z-index: 2; }
+.tg-day-name .pick-box { position: static; }
+.mg-cell[data-picked], .tg-day-name[data-picked] { background: color-mix(in srgb, var(--accent) 30%, var(--bg-deep)); }

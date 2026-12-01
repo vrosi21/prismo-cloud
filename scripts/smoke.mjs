@@ -745,6 +745,22 @@ check('a device is removed', r.status === 204)
 await call('DELETE', `/v1/items/${reminded?.id}`)
 await call('DELETE', `/v1/items/${reminded?.id}?permanent=1`)
 
+// --- types of tickets ---
+r = await call('GET', '/v1/types')
+const types = r.json?.types ?? []
+check('the usual types are there at first', r.status === 200 && types.some((t) => t.key === 'consultation' && t.chapter === 'Consultations') && types.some((t) => t.key === 'deadline'), r.text.slice(0, 160))
+r = await call('PUT', '/v1/types/call', { body: { name: 'call', color: 5, style: 'dot', chapter: 'Calls', sort: 5 } })
+check('a type changes', r.status === 200 && r.json?.style === 'dot' && r.json?.chapter === 'Calls', r.text.slice(0, 160))
+r = await call('PUT', '/v1/types/standup', { token: planTok, headers: as, body: { name: 'standup', style: 'underline' } })
+check('a planner token makes a type', r.status === 200, r.text.slice(0, 120))
+r = await call('PUT', '/v1/types/call', { body: { name: 'call', style: 'stripes' } })
+check('an unknown card style is refused', r.status === 400, String(r.status))
+r = await call('PUT', '/v1/types/Bad Key', { body: { name: 'x', style: 'bar' } })
+check('a key with capitals and spaces is refused', r.status === 400, String(r.status))
+r = await call('DELETE', '/v1/types/standup')
+r = await call('GET', '/v1/types')
+check('a type is removed', r.status === 204 || (r.status === 200 && !r.json.types.some((t) => t.key === 'standup')))
+
 // --- logout ---
 r = await call('POST', '/v1/auth/logout')
 r = await call('GET', '/v1/me')
