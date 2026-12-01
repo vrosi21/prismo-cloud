@@ -56,11 +56,19 @@ export function syncThemeColor() {
 }
 syncThemeColor()
 
+// Android paints the bar behind its own buttons (back, home) in the
+// installed app's manifest colour, and it cannot be textured: each theme has
+// a manifest in its bottom bar's colour (public/manifest-*.webmanifest), so
+// the buttons sit on what looks like the app's own bar. Android picks a
+// changed manifest up the next times the app opens (up to a day).
+const manifestFor = (id: ThemeId) => (id === 'timeroom' ? '/manifest.webmanifest' : `/manifest-${id}.webmanifest`)
+
 export function setTheme(id: ThemeId) {
   document.documentElement.dataset.theme = id
   write('prismo.theme', id)
   themeStore.set(id)
   syncThemeColor()
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', manifestFor(id))
 }
 
 export function setScanlines(on: boolean) {

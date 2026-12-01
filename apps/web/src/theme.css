@@ -1586,3 +1586,4 @@ html { background: var(--bg); }
 @media (max-width: 640px) {
   .folder-view-head, .folder-view-body { padding: 10px; }
 }
+

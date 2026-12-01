@@ -9,6 +9,8 @@
     "/icons/*",
     "/favicon.svg",
     "/sw.js",
-    "/manifest.webmanifest"
+    "/manifest.webmanifest",
+    "/manifest-multiverse.webmanifest",
+    "/manifest-bmo.webmanifest"
   ]
 }

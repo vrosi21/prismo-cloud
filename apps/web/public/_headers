@@ -4,3 +4,7 @@
   Cache-Control: no-cache
 /manifest.webmanifest
   Cache-Control: no-cache
+/manifest-multiverse.webmanifest
+  Cache-Control: no-cache
+/manifest-bmo.webmanifest
+  Cache-Control: no-cache
