@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { useQueryClient } from '@tanstack/react-query'
 import { api, type Item, type ItemChange, type ItemKind, type Repeat } from '../api'
 import { hhmm, length, minutesOf, plusDays, today } from '../lib/days'
-import { COLORS, KINDS, openAnywhere, openItem, openOnLookout, STATUSES, titleOf, useItem, useItemChanges, useItems, useWholeItem } from '../lib/items'
+import { COLORS, itemMode, KINDS, openAnywhere, openItem, openOnLookout, STATUSES, titleOf, useItem, useItemChanges, useItems, useWholeItem } from '../lib/items'
 import { errorText, log } from '../lib/log'
 import { pinOf, sectionsOf, withPin } from '../lib/pins'
 import { openAt } from '../lib/repeats'
@@ -17,6 +17,7 @@ import { openMenu } from '../lib/menu'
 import { ReminderChips } from './Reminders'
 import { ownStyleOf, STYLES, typeOf, useLookOf, useTypes, withStyle, withType } from '../lib/types'
 import { TypeSample } from './TypesSheet'
+import { ItemRead } from './ItemRead'
 
 const NotebookEditor = lazy(() => import('./NotebookEditor'))
 
@@ -29,27 +30,43 @@ const REPEATS: { id: Repeat | ''; label: string }[] = [
   { id: 'yearly', label: 'every year' },
 ]
 
-/** The side panel, on whichever wall: shows the item in openItem. */
+/**
+ * The item in openItem, in a window over whichever wall: to read it (view)
+ * or to change it (edit). A phone shows it as the whole screen.
+ */
 export function ItemDrawer() {
   const id = useStore(openItem)
+  const mode = useStore(itemMode)
+  const close = () => openItem.set(null)
   useEffect(() => {
-    if (!id) openAt.set(null)
-    if (!id) return
+    if (!id) {
+      openAt.set(null)
+      itemMode.set('view')
+      return
+    }
+    // Escape closes it, unless something inside took the key first (a
+    // menu, the link search, a formula box).
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof HTMLElement && e.target.closest('.nb-ask, .nb-slash'))) openItem.set(null)
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (e.target instanceof HTMLElement && e.target.closest('.nb-ask, .nb-slash')) return
+      if (document.querySelector('.context-menu, .move-choice')) return
+      openItem.set(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [id])
   if (!id) return null
   return (
-    <aside className="item-drawer panel px-raised" role="dialog" aria-label="item">
-      <ItemView key={id} id={id} onClose={() => openItem.set(null)} />
-    </aside>
+    <div className="item-modal">
+      <div className="item-scrim" onClick={close} aria-hidden />
+      <aside className="item-drawer panel px-raised" role="dialog" aria-modal="true" aria-label={mode === 'edit' ? 'edit item' : 'item'}>
+        <ItemView key={`${id}:${mode}`} id={id} mode={mode} onClose={close} />
+      </aside>
+    </div>
   )
 }
 
-function ItemView({ id, onClose }: { id: string; onClose: () => void }) {
+function ItemView({ id, mode, onClose }: { id: string; mode: 'view' | 'edit'; onClose: () => void }) {
   const { data: item, isPending, error } = useItem(id)
   if (isPending) return <Cube size={40} label="loading" />
   if (!item || error)
@@ -61,11 +78,12 @@ function ItemView({ id, onClose }: { id: string; onClose: () => void }) {
         </button>
       </div>
     )
-  return <ItemForm item={item} onClose={onClose} />
+  if (mode === 'view' && item.kind !== 'board') return <ItemRead item={item} onEdit={() => itemMode.set('edit')} onClose={onClose} />
+  return <ItemForm item={item} onClose={onClose} onView={item.kind !== 'board' ? () => itemMode.set('view') : undefined} />
 }
 
 /** Every part of an item, each saved as soon as it changes. */
-export function ItemForm({ item, onClose, full = false }: { item: Item; onClose?: () => void; full?: boolean }) {
+export function ItemForm({ item, onClose, onView, full = false }: { item: Item; onClose?: () => void; onView?: () => void; full?: boolean }) {
   const { update, trash, create } = useItemChanges()
   const whole = useWholeItem()
   const entries = useItemEntries()
@@ -102,6 +120,11 @@ export function ItemForm({ item, onClose, full = false }: { item: Item; onClose?
         />
         {onClose && (
           <>
+            {onView && (
+              <button type="button" className="btn btn-sm btn-accent" onClick={() => (saveTitle(), onView())} title="back to reading it">
+                done
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={(e) => openMenu(e, entries(item).slice(1))} aria-label="more" title="more: pin, move, trash">
               ...
             </button>

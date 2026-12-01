@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Item } from '../api'
-import { COLORS, titleOf, useItemChanges, useItems, useWholeItem, openAnywhere, openOnLookout, openItem } from '../lib/items'
+import { COLORS, titleOf, useItemChanges, useItems, useWholeItem, openAnywhere, openOnLookout, openItem, openItemAs } from '../lib/items'
 import type { Occurrence } from '../lib/days'
 import { errorText, log } from '../lib/log'
 import { dialog, menu, openMenu, type MenuEntry } from '../lib/menu'
@@ -176,6 +176,7 @@ export function useItemEntries() {
     const pin = (s: string | null) => update.mutate({ id: it.id, change: { tags: withPin(it.tags ?? [], s) } })
     return [
       { label: 'open', run: () => (it.kind === 'notebook' || it.kind === 'board' ? openOnLookout(it.id) : openAnywhere(it)) },
+      ...(it.kind === 'task' || it.kind === 'event' ? [{ label: 'edit', run: () => openItemAs(it.id, 'edit') }] : []),
       ...(opts.details !== false && it.kind !== 'notebook' && it.kind !== 'board' ? [{ label: 'open as a page', run: () => openOnLookout(it.id) }] : []),
       ...(opts.details !== false && (it.kind === 'notebook' || it.kind === 'board') ? [{ label: 'details', run: () => openItem.set(it.id) }] : []),
       ...(it.status ? [{ label: it.status === 'done' ? 'not done' : 'done', run: () => update.mutate({ id: it.id, change: { status: it.status === 'done' ? 'todo' : 'done' } }) }] : []),
@@ -211,10 +212,15 @@ export function useOccurrenceMenu() {
         void qc.invalidateQueries({ queryKey: ['items'] })
       }
     }
+    const editHere = () => {
+      openAt.set({ id: it.id, orig: o.orig })
+      openItemAs(it.id, 'edit')
+    }
     openMenu(e, [
       { label: 'open', run: here },
+      { label: 'edit', run: editHere },
       ...(it.repeat ? ([{ label: 'move this one...', run: here, hint: 'the panel\'s "this one" row' }, { label: 'skip this one', run: () => void skip() }] as MenuEntry[]) : []),
-      ...itemEntries(it, { details: false }).slice(1),
+      ...itemEntries(it, { details: false }).slice(2),
     ])
   }
 }

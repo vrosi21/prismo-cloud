@@ -1516,3 +1516,38 @@ input.board-group-label { width: 280px; height: auto; }
 .ticket-chip .ticket-cal { max-width: 6ch; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 /* In a block the grip sits in the top-right corner, so the title starts at the edge. */
 .ticket-block .ticket-grip { position: absolute; z-index: 2; top: 2px; right: 2px; margin: 0; background: var(--tint); }
+
+/* --- The item window: view and edit (ItemPanel.tsx ItemDrawer, ItemRead.tsx) - */
+.item-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 6dvh 12px 12px; }
+.item-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); }
+.item-modal .item-drawer {
+  position: relative;
+  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  width: min(620px, 100%);
+  max-height: calc(100dvh - 6dvh - 24px);
+}
+.item-read { display: flex; min-height: 0; flex-direction: column; gap: 12px; padding: 14px 16px 18px; overflow-y: auto; }
+.item-read-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.item-read-top .ticket-sample { min-width: 0; padding: 2px 8px; }
+.item-read-title { display: flex; align-items: flex-start; gap: 10px; }
+.item-read-title h2 { font-size: calc(13px * var(--fp)); line-height: 1.5; overflow-wrap: anywhere; }
+.item-read-title h2[data-done] { color: var(--ink-dim); text-decoration: line-through; }
+.item-read-title .ticket-check { margin-top: 6px; }
+.item-read input.ticket-check { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--tc); cursor: pointer; }
+.item-read input.ticket-check::before { display: none; }
+.item-read input.ticket-check:checked { background: var(--tc); box-shadow: inset 0 0 0 2px var(--tc), inset 0 0 0 5px var(--panel); }
+.item-read-when { font-size: calc(19px * var(--ft)); }
+.item-read-body { padding: 10px 12px; background: var(--bg-deep); font-size: calc(19px * var(--ft)); line-height: 1.3; overflow-wrap: anywhere; }
+.item-read-body h3, .item-read-body h4, .item-read-body h5 { margin: 6px 0 4px; font-family: var(--font-pixel); font-size: calc(9px * var(--fp)); }
+.item-read-body ul { padding-left: 18px; list-style: square; }
+@media (max-width: 640px) {
+  .item-modal { padding: 0; }
+  .item-modal .item-drawer { width: 100%; height: 100%; max-height: none; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+}
+/* A sample card sizes to its words. */
+.ticket-sample .ticket-title { flex: none; }
+.ticket-sample { gap: 6px; align-items: center; flex-direction: row; }
+.ticket-sample { container-type: normal; }
