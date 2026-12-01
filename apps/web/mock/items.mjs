@@ -187,7 +187,26 @@ export function itemRoutes({ uuid, body, collections }) {
   // (Web Push needs a real push service).
   const push = { devices: [], settings: { time_zone: 'Europe/Vienna', brief_at: '07:00' } }
 
+  const types = new Map(
+    [
+      ['deadline', 'deadline', 2, 'bar', ''], ['call', 'call', 5, 'dot', ''], ['event', 'event', null, 'bar', ''],
+      ['exam', 'final exam', 1, 'fill', 'Exams'], ['midterm', 'midterm', 1, 'fill', 'Exams'], ['test', 'test', 2, 'outline', 'Tests'],
+      ['lab', 'lab call', 5, 'bar', 'Labs'], ['lab-report', 'lab submission', 2, 'bar', 'Lab reports'],
+      ['consultation', 'consultation', 4, 'dot', 'Consultations'], ['appointment', 'appointment', 6, 'outline', ''], ['errand', 'errand', 3, 'underline', ''],
+    ].map(([key, name, color, style, chapter], sort) => [key, { key, name, color, style, chapter, sort }]),
+  )
+
   return [
+    ['GET', /^\/v1\/types$/, () => [200, { types: [...types.values()] }]],
+    ['PUT', /^\/v1\/types\/([^/]+)$/, async (req, m) => {
+      const t = { ...(await body(req)), key: decodeURIComponent(m[1]) }
+      types.set(t.key, t)
+      return [200, t]
+    }],
+    ['DELETE', /^\/v1\/types\/([^/]+)$/, (req, m) => {
+      types.delete(decodeURIComponent(m[1]))
+      return [204]
+    }],
     ['GET', /^\/v1\/push\/key$/, () => [200, { key: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' }]],
     ['GET', /^\/v1\/push\/devices$/, () => [200, { devices: push.devices }]],
     ['POST', /^\/v1\/push\/devices$/, async (req) => {

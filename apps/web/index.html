@@ -15,7 +15,7 @@
         if (t) document.documentElement.dataset.theme = t
         if (localStorage.getItem('prismo.scanlines') === 'on') document.documentElement.dataset.scanlines = 'on'
         var l = localStorage.getItem('prismo.look')
-        if (l) document.documentElement.dataset.look = l
+        if (l && l !== 'smooth') document.documentElement.dataset.look = l
       } catch (e) {}
     </script>
   </head>

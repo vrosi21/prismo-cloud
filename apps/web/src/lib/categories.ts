@@ -26,7 +26,7 @@ export const topsOf = (it: Pick<Item, 'tags'>) => {
 }
 // "pin:<section>" puts an item on the pinned board (lib/pins.ts) and "gid:"
 // remembers where an import came from (lib/gimport.ts); neither is a filter.
-export const facetsOf = (it: Pick<Item, 'tags'>) => (it.tags ?? []).filter((t) => isFacet(t) && !t.startsWith('pin:') && !t.startsWith('gid:'))
+export const facetsOf = (it: Pick<Item, 'tags'>) => (it.tags ?? []).filter((t) => isFacet(t) && !t.startsWith('pin:') && !t.startsWith('gid:') && !t.startsWith('style:'))
 
 /** Every category these items have, its count, and the facets inside it. */
 export function categories(items: Item[]): Category[] {

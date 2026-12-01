@@ -125,6 +125,19 @@ export interface Calendar {
   updated_at: string
 }
 
+export type TypeStyle = 'bar' | 'fill' | 'outline' | 'underline' | 'dot'
+
+/** A type of ticket: items carry it as the tag "type:<key>" (lib/types.ts). */
+export interface ItemType {
+  key: string
+  name: string
+  color: number | null
+  style: TypeStyle
+  /** The notebook chapter its notes go under ("Labs"); "" for none. */
+  chapter: string
+  sort: number
+}
+
 /** A device that gets notifications. */
 export interface PushDevice {
   id: string
@@ -448,6 +461,9 @@ export const api = {
 
   tokens: () => request<{ tokens: Token[] }>('GET', '/v1/tokens').then((r) => r.tokens),
   calendars: () => request<{ calendars: Calendar[] }>('GET', '/v1/calendars').then((r) => r.calendars),
+  types: () => request<{ types: ItemType[] }>('GET', '/v1/types').then((r) => r.types),
+  putType: ({ key, ...t }: ItemType) => request<ItemType>('PUT', `/v1/types/${encodeURIComponent(key)}`, t),
+  deleteType: (key: string) => request<void>('DELETE', `/v1/types/${encodeURIComponent(key)}`),
   pushKey: () => request<{ key: string }>('GET', '/v1/push/key'),
   pushDevices: () => request<{ devices: PushDevice[] }>('GET', '/v1/push/devices').then((r) => r.devices),
   addPushDevice: (d: { endpoint: string; keys: { p256dh: string; auth: string }; label: string; time_zone: string }) => request<PushDevice>('POST', '/v1/push/devices', d),

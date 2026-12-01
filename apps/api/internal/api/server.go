@@ -110,6 +110,7 @@ func (s *Server) Router() http.Handler {
 			r.With(s.memberOnly).Get("/items/{id}", s.getItem)
 			r.With(s.memberOnly).Get("/ledger", s.listLedger)
 			r.With(s.memberOnly).Get("/calendars", s.listCalendars)
+			r.With(s.memberOnly).Get("/types", s.listTypes)
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireOr(levelFull, "planner"), s.memberOnly)
@@ -122,6 +123,8 @@ func (s *Server) Router() http.Handler {
 			r.Post("/ledger", s.postLedger)
 			r.Put("/calendars/{tag}", s.putCalendar)
 			r.Delete("/calendars/{tag}", s.deleteCalendar)
+			r.Put("/types/{key}", s.putType)
+			r.Delete("/types/{key}", s.deleteType)
 		})
 
 		// Changing and deleting.

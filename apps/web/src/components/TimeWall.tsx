@@ -15,6 +15,7 @@ import { openMenu } from '../lib/menu'
 import { KeyCap } from './KeyCap'
 import { GoogleImport } from './GoogleImport'
 import { ReminderChips } from './Reminders'
+import { TypesSheet } from './TypesSheet'
 
 // The time wall: a calendar the way Google's works, and a task list beside
 // it. Everything on it is an item (see lib/items): an event has a day, a
@@ -610,8 +611,8 @@ function Categories({ inRange }: { inRange: Item[] }) {
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title uppercase !p-0">calendars</h3>
         <span className="flex-1" />
-        <button type="button" className="chip" onClick={() => setEditing(ALL)} title="colours by tag, for every calendar">
-          tag colours
+        <button type="button" className="chip" onClick={() => setEditing(ALL)} title="types of tickets: their colour, card and notebook chapter">
+          types
         </button>
         {any && (
           <button type="button" className="chip" onClick={() => setHidden({ tops: [], facets: [], groups: ['projects'] })}>
@@ -637,7 +638,8 @@ function Categories({ inRange }: { inRange: Item[] }) {
         })}
         {cats.filter((c) => c.tag === NONE).map(row)}
       </ul>
-      {editing && <CalendarEdit tag={editing} cats={cats} onClose={() => setEditing(null)} />}
+      {editing === ALL && <TypesSheet onClose={() => setEditing(null)} />}
+      {editing && editing !== ALL && <CalendarEdit tag={editing} cats={cats} onClose={() => setEditing(null)} />}
     </div>
   )
 }

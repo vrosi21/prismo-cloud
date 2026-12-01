@@ -18,6 +18,11 @@ export const LOOKS = [
 
 export type LookId = (typeof LOOKS)[number]['id']
 
+// Smooth is switched off for now (user, 2026-12-01): its CSS stays in
+// theme.css, it is just not offered, and a saved "smooth" reads as 8-bit.
+const OFF: LookId[] = ['smooth']
+export const LOOKS_ON = LOOKS.filter((l) => !OFF.includes(l.id))
+
 // localStorage can throw (private windows, blocked storage); the app must
 // still work, just without remembering.
 function read(key: string): string | null {
@@ -39,7 +44,8 @@ const saved = read('prismo.theme')
 const themeStore = createStore<ThemeId>(THEMES.some((t) => t.id === saved) ? (saved as ThemeId) : 'timeroom')
 const scanlineStore = createStore<boolean>(read('prismo.scanlines') === 'on')
 const savedLook = read('prismo.look')
-const lookStore = createStore<LookId>(LOOKS.some((l) => l.id === savedLook) ? (savedLook as LookId) : '8bit')
+const lookStore = createStore<LookId>(LOOKS_ON.some((l) => l.id === savedLook) ? (savedLook as LookId) : '8bit')
+if (savedLook && !LOOKS_ON.some((l) => l.id === savedLook)) document.documentElement.dataset.look = '8bit'
 
 // The phone's status bar and the installed app's title bar take this
 // colour: the wall of the theme in use.

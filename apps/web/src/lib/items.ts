@@ -148,6 +148,12 @@ export function useWholeItem() {
 
 /** The item open in the side panel, whichever wall is faced. */
 export const openItem = createStore<string | null>(null)
+/** How the open item shows: to read (view) or to change (edit). Back to view when it closes. */
+export const itemMode = createStore<'view' | 'edit'>('view')
+export function openItemAs(id: string, mode: 'view' | 'edit' = 'view') {
+  itemMode.set(mode)
+  openItem.set(id)
+}
 
 /** The notebook or board open on the lookout wall. */
 export const lookout = createStore<string | null>(null)

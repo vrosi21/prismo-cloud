@@ -15,6 +15,8 @@ import { Cube } from './sprites'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
 import { ReminderChips } from './Reminders'
+import { ownStyleOf, STYLES, typeOf, useLookOf, useTypes, withStyle, withType } from '../lib/types'
+import { TypeSample } from './TypesSheet'
 
 const NotebookEditor = lazy(() => import('./NotebookEditor'))
 
@@ -268,6 +270,8 @@ export function ItemForm({ item, onClose, full = false }: { item: Item; onClose?
         </div>
       </Row>
 
+      {(item.kind === 'task' || item.kind === 'event') && <TypeRows item={item} onSave={(tags) => set({ tags })} />}
+
       <Tags item={item} onSave={(tags) => set({ tags })} />
       <Pin item={item} onSave={(tags) => set({ tags })} />
 
@@ -317,6 +321,43 @@ export function ItemForm({ item, onClose, full = false }: { item: Item; onClose?
         </button>
       </div>
     </div>
+  )
+}
+
+/** The ticket's type, and how its card is drawn: its type's way, or its own. */
+function TypeRows({ item, onSave }: { item: Item; onSave: (tags: string[]) => void }) {
+  const types = useTypes()
+  const lookOf = useLookOf()
+  const key = typeOf(item)
+  const own = ownStyleOf(item)
+  const look = lookOf(item)
+  const list = [...types.values()].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+  return (
+    <>
+      <Row label="type">
+        <select className="field !w-auto" value={key ?? ''} onChange={(e) => onSave(withType(item.tags ?? [], e.target.value || null))} aria-label="type">
+          <option value="">none</option>
+          {list.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.name}
+            </option>
+          ))}
+          {key && !types.has(key) && <option value={key}>{key}</option>}
+        </select>
+      </Row>
+      <Row label="card">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="card style">
+          <button type="button" className="type-style" aria-pressed={own === null} onClick={() => onSave(withStyle(item.tags ?? [], null))} title="as its type">
+            <TypeSample name="as type" style={look.type?.style ?? 'bar'} color={look.color} />
+          </button>
+          {STYLES.map((s) => (
+            <button key={s.id} type="button" className="type-style" aria-pressed={own === s.id} onClick={() => onSave(withStyle(item.tags ?? [], s.id))} title={s.label}>
+              <TypeSample name={s.label} style={s.id} color={look.color} />
+            </button>
+          ))}
+        </div>
+      </Row>
+    </>
   )
 }
 

@@ -4,11 +4,12 @@ import { api, type Me, type Token, type Visibility } from '../api'
 import { copyText, when } from '../lib/format'
 import { errorText, log } from '../lib/log'
 import { useTokens } from '../lib/queries'
-import { LOOKS, setLook, setScanlines, setTheme, THEMES, useLook, useScanlines, useTheme } from '../lib/theme'
+import { LOOKS_ON, setLook, setScanlines, setTheme, THEMES, useLook, useScanlines, useTheme } from '../lib/theme'
 import { ARROWS, KeyCap } from '../components/KeyCap'
 import type { ArrowDir } from '../components/sprites'
 import { WALLS } from '../lib/room'
 import { GoogleImport } from '../components/GoogleImport'
+import { TypesList } from '../components/TypesSheet'
 import { pushOff, pushOn, pushState, type PushState } from '../lib/push'
 
 export function Settings({ me }: { me: Me }) {
@@ -17,6 +18,12 @@ export function Settings({ me }: { me: Me }) {
       <div className="mx-auto flex max-w-[900px] flex-col gap-6 pb-8">
         <Look />
         {me.member && <Notifications />}
+        {me.member && (
+          <Section title="types of tickets">
+            <p>&gt; deadline, call, exam...: each with its colour, its card and the notebook chapter its notes go under. A ticket can set its own.</p>
+            <TypesList />
+          </Section>
+        )}
         {me.member && <FromGoogle />}
         {/* Keys mean nothing on a phone. */}
         <div className="hide-on-touch">
@@ -173,13 +180,13 @@ function Look() {
   return (
     <Section title="look">
       <div className="flex flex-wrap gap-x-4 gap-y-5" role="group" aria-label="look">
-        {LOOKS.map((l) => (
+        {LOOKS_ON.map((l) => (
           <button key={l.id} type="button" className="btn" aria-pressed={look === l.id} onClick={() => setLook(l.id)}>
             {l.name}
           </button>
         ))}
       </div>
-      <p className="dim">&gt; {LOOKS.find((l) => l.id === look)?.hint}</p>
+      <p className="dim">&gt; {LOOKS_ON.find((l) => l.id === look)?.hint}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-5">
         {THEMES.map((t) => (
           <button key={t.id} type="button" className="btn" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>

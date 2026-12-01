@@ -5,21 +5,20 @@ import { openItem, titleOf, useItemChanges, useItems } from '../lib/items'
 import { categories, NONE } from '../lib/categories'
 import { useNarrow } from '../lib/narrow'
 import { useColorOf } from '../lib/calendars'
-import { openAt, pendingMove } from '../lib/repeats'
+import { markDragged, Ticket } from './Ticket'
+import { pendingMove } from '../lib/repeats'
 import { useOccurrenceMenu } from './Menus'
 
 // The calendar's views. All of them get the appearances (Occurrence) of the
 // items in range and say what the person did: open one, move one, make one.
 //   TimeGrid    one to seven days side by side, hour by hour
 //   MonthGrid   one month, six weeks of cells
-// Dragging works the same everywhere: press, move, let go. A press that did
-// not move is a click. With a finger the page has to scroll, so a drag only
-// starts after holding still for a moment (LONG_PRESS); a finger that moves
-// before that is scrolling, and a quick tap is a click.
+// Dragging works the same everywhere: press the ticket's grip, move, let
+// go. Only the grip drags, so a finger anywhere else on a ticket scrolls,
+// and a press on the ticket opens it.
 
 export const HOUR = 44 // px per hour in the time grid
 const SNAP = 15 // minutes
-const LONG_PRESS = 400 // ms a finger holds still before a chip is picked up
 const SLOP = 8 // px a finger may wander and still be a tap
 
 export interface Draft {
@@ -41,40 +40,6 @@ type OnMenu = (e: ReactMouseEvent, o: Occurrence) => void
 // The colour comes from the calendar (lib/calendars.ts: the item's own,
 // else its tag's, else its calendar's).
 const colorStyle = (c: number | null): CSSProperties => (c ? ({ '--chip': `var(--c${c})` } as CSSProperties) : {})
-
-/** One appearance, as a chip: colour, a box to tick for a task, the title. */
-function Chip({ o, showTime = true, bare = false, onPointerDown, onMenu }: { o: Occurrence; showTime?: boolean; bare?: boolean; onPointerDown?: (e: ReactPointerEvent) => void; onMenu?: OnMenu }) {
-  const { update } = useItemChanges()
-  const colorOf = useColorOf()
-  const it = o.item
-  const done = it.status === 'done'
-  const continues = o.date !== o.end
-  return (
-    <div
-      className="cal-chip"
-      onContextMenu={onMenu && ((e) => onMenu(e, o))}
-      data-kind={it.kind}
-      data-done={done || undefined}
-      data-status={it.status ?? undefined}
-      style={colorStyle(colorOf(it))}
-      title={`${titleOf(it)}${it.time ? ` · ${it.time}` : ''}${continues ? ` · until ${short(o.end)}` : ''}`}
-      onPointerDown={onPointerDown}
-    >
-      {it.status && !bare && (
-        <input
-          type="checkbox"
-          className="check check-sm"
-          checked={done}
-          aria-label={`done: ${titleOf(it)}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onChange={(e) => update.mutate({ id: it.id, change: { status: e.target.checked ? 'done' : 'todo' } })}
-        />
-      )}
-      {showTime && it.time && <span className="cal-chip-time">{it.time}</span>}
-      <span className="truncate">{titleOf(it)}</span>
-    </div>
-  )
-}
 
 // --- dragging -------------------------------------------------------------
 
@@ -124,6 +89,7 @@ function useDragItems(onDone: (d: Drag) => void) {
     const up = () => {
       const d = live.current
       setDrag(null)
+      if (d?.moved) markDragged()
       if (d) onDone(d)
     }
     // The browser took the pointer (a scroll, a system gesture): nothing happened.
@@ -155,34 +121,9 @@ function useDragItems(onDone: (d: Drag) => void) {
   const start = (o: Occurrence, mode: Drag['mode']) => (e: ReactPointerEvent) => {
     if (e.button !== 0) return
     e.stopPropagation()
+    e.preventDefault()
     const it = o.item
-    const at = { o, mode, x: e.clientX, y: e.clientY, moved: false, date: o.date, start: it.time ? minutesOf(it.time) : 0, minutes: it.minutes ?? 60 }
-    if (e.pointerType !== 'touch') {
-      e.preventDefault()
-      setDrag(at)
-      return
-    }
-    // A finger: wait. Held still, the chip is picked up; moved, it was a
-    // scroll; let go quickly, it was a tap and opens the item.
-    const done = () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointermove', wander)
-      window.removeEventListener('pointerup', tap)
-      window.removeEventListener('pointercancel', done)
-    }
-    const timer = window.setTimeout(() => {
-      done()
-      navigator.vibrate?.(10)
-      setDrag(at)
-    }, LONG_PRESS)
-    const wander = (ev: PointerEvent) => Math.hypot(ev.clientX - at.x, ev.clientY - at.y) > SLOP && done()
-    const tap = () => {
-      done()
-      onDone(at)
-    }
-    window.addEventListener('pointermove', wander)
-    window.addEventListener('pointerup', tap, { once: true })
-    window.addEventListener('pointercancel', done, { once: true })
+    setDrag({ o, mode, x: e.clientX, y: e.clientY, moved: false, date: o.date, start: it.time ? minutesOf(it.time) : 0, minutes: it.minutes ?? 60 })
   }
   return { drag, start }
 }
@@ -192,11 +133,7 @@ function useDropChange() {
   const { update } = useItemChanges()
   return (d: Drag) => {
     const it = d.o.item
-    if (!d.moved) {
-      openAt.set({ id: it.id, orig: d.o.orig })
-      openItem.set(it.id)
-      return
-    }
+    if (!d.moved) return
     // A repeating one asks: only this one, this and later, or all of them.
     if (it.repeat) {
       const to = { date: d.date, time: it.time ? hhmm(d.start) : null, minutes: it.time ? d.minutes : null }
@@ -350,7 +287,7 @@ export function TimeGrid({ days, occ, onDraft }: ViewProps & { days: string[] })
             onClick={(e) => e.target === e.currentTarget && onDraft({ date: d, time: null, minutes: null, x: e.clientX, y: e.clientY })}
           >
             {allDay(d).map((o) => (
-              <Chip key={o.key} o={o} onPointerDown={start(o, 'move')} onMenu={occMenu} />
+              <Ticket key={o.key} o={o} variant="chip" onGrip={start(o, 'move')} onMenu={occMenu} />
             ))}
           </div>
         ))}
@@ -395,47 +332,22 @@ export function TimeGrid({ days, occ, onDraft }: ViewProps & { days: string[] })
 
 function Block({ p, onMove, onResize, onMenu }: { p: Placed; onMove: (e: ReactPointerEvent) => void; onResize: (e: ReactPointerEvent) => void; onMenu: OnMenu }) {
   const it = p.o.item
-  const height = Math.max(((p.end - p.start) / 60) * HOUR, 18)
-  const { update } = useItemChanges()
-  const colorOf = useColorOf()
+  const height = Math.max(((p.end - p.start) / 60) * HOUR, 22)
   return (
-    <div
-      className="tg-block"
-      onContextMenu={(e) => onMenu(e, p.o)}
-      data-kind={it.kind}
-      data-done={it.status === 'done' || undefined}
-      data-status={it.status ?? undefined}
+    <Ticket
+      o={p.o}
+      variant="block"
+      onGrip={onMove}
+      onMenu={onMenu}
       style={{
         top: (p.start / 60) * HOUR,
         height,
         left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
         width: `calc(${100 / p.cols}% - 4px)`,
-        ...colorStyle(colorOf(it)),
       }}
-      onPointerDown={onMove}
-      title={titleOf(it)}
     >
-      <div className="flex items-center gap-1">
-        {it.status && (
-          <input
-            type="checkbox"
-            className="check check-sm"
-            checked={it.status === 'done'}
-            aria-label={`done: ${titleOf(it)}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) => update.mutate({ id: it.id, change: { status: e.target.checked ? 'done' : 'todo' } })}
-          />
-        )}
-        <span className="truncate">{titleOf(it)}</span>
-      </div>
-      {height > 30 && (
-        <span className="cal-chip-time">
-          {it.time}
-          {it.minutes ? `-${hhmm(p.start + it.minutes)}` : ''}
-        </span>
-      )}
-      {it.minutes !== null && <span className="tg-resize" onPointerDown={onResize} aria-hidden />}
-    </div>
+      {it.minutes !== null && <span className="tg-resize" onPointerDown={onResize} onClick={(e) => e.stopPropagation()} aria-hidden />}
+    </Ticket>
   )
 }
 
@@ -470,10 +382,12 @@ export function MonthGrid({
   // On a phone a cell is 50px wide: bare chips (title only), and a tap on
   // the day opens it, as in Google Calendar's app.
   const narrow = useNarrow()
-  const max = compact ? 2 : narrow ? 3 : 4
+  const max = compact ? 2 : 3
   const t = today()
+  const [pop, setPop] = useState<{ day: string; x: number; y: number } | null>(null)
   return (
     <div className={`mg ${compact ? 'mg-compact' : ''}`}>
+      {pop && <DayPopover day={pop.day} x={pop.x} y={pop.y} occ={occ} onClose={() => setPop(null)} onDay={onDay} />}
       {compact && <h3 className="mg-title">{MONTHS[month]} {year}</h3>}
       <div className="mg-head">
         {DAYS.map((d) => (
@@ -500,10 +414,17 @@ export function MonthGrid({
                 {parse(day).getDate()}
               </button>
               {here.slice(0, max).map((o) => (
-                <Chip key={o.key} o={o} showTime={!compact && !narrow} bare={narrow} onPointerDown={start(o, 'move')} onMenu={occMenu} />
+                <Ticket key={o.key} o={o} variant="chip" showTime={!compact && !narrow} bare={narrow} onGrip={narrow ? undefined : start(o, 'move')} onMenu={occMenu} />
               ))}
               {here.length > max && (
-                <button type="button" className="mg-more" onClick={() => onDay(day)}>
+                <button
+                  type="button"
+                  className="mg-more"
+                  onClick={(e) => {
+                    const r = (e.currentTarget.closest('.mg-cell') as HTMLElement).getBoundingClientRect()
+                    setPop({ day, x: r.left, y: r.top })
+                  }}
+                >
                   +{here.length - max}
                   {narrow ? '' : ' more'}
                 </button>
@@ -653,6 +574,50 @@ export function QuickCreate({ draft, onClose }: { draft: Draft; onClose: () => v
   )
 }
 
+// --- a day's tickets, from a month cell's "+n" -------------------------------
+
+function DayPopover({ day, x, y, occ, onClose, onDay }: { day: string; x: number; y: number; occ: Occurrence[]; onClose: () => void; onDay: (day: string) => void }) {
+  const occMenu = useOccurrenceMenu()
+  const box = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState({ left: x, top: y })
+  const list = occ
+    .filter((o) => covers(o, day))
+    .sort((a, b) => Number(Boolean(a.item.time)) - Number(Boolean(b.item.time)) || (a.item.time ?? '').localeCompare(b.item.time ?? ''))
+  // Kept on screen.
+  useLayoutEffect(() => {
+    const r = box.current?.getBoundingClientRect()
+    if (r) setAt({ left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) })
+  }, [x, y])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const d = parse(day)
+  return (
+    <>
+      <div className="pop-scrim" onClick={onClose} aria-hidden />
+      <div ref={box} className="day-pop panel px-raised" style={at} role="dialog" aria-label={`the tickets of ${short(day)}`}>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" className="link-btn" onClick={() => (onClose(), onDay(day))}>
+            {DAYS[weekday(d)]} {d.getDate()} {MONTHS[d.getMonth()]}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={onClose} aria-label="close">
+            x
+          </button>
+        </div>
+        <ul className="flex flex-col gap-1">
+          {list.map((o) => (
+            <li key={o.key}>
+              <Ticket o={o} variant="row" onMenu={occMenu} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  )
+}
+
 // --- agenda -----------------------------------------------------------------
 
 /**
@@ -661,9 +626,7 @@ export function QuickCreate({ draft, onClose }: { draft: Draft; onClose: () => v
  * Today always shows, even empty. Reaching the end asks for more days.
  */
 export function Agenda({ from, to, occ, onMore }: { from: string; to: string; occ: Occurrence[]; onMore: () => void }) {
-  const { update } = useItemChanges()
   const occMenu = useOccurrenceMenu()
-  const colorOf = useColorOf()
   const end = useRef<HTMLDivElement>(null)
   const t = today()
 
@@ -687,10 +650,6 @@ export function Agenda({ from, to, occ, onMore }: { from: string; to: string; oc
     return out
   }, [from, to, occ, t])
 
-  const open = (o: Occurrence) => {
-    openAt.set({ id: o.item.id, orig: o.orig })
-    openItem.set(o.item.id)
-  }
   return (
     <div className="agenda">
       {days.map(({ day, list }) => {
@@ -706,37 +665,11 @@ export function Agenda({ from, to, occ, onMore }: { from: string; to: string; oc
             </h3>
             {list.length === 0 && <p className="dim">&gt; nothing on today.</p>}
             <ul>
-              {list.map((o) => {
-                const it = o.item
-                return (
-                  <li
-                    key={o.key}
-                    className="agenda-row"
-                    style={colorStyle(colorOf(it))}
-                    data-kind={it.kind}
-                    data-done={it.status === 'done' || undefined}
-                    onContextMenu={(e) => occMenu(e, o)}
-                  >
-                    {it.status ? (
-                      <input
-                        type="checkbox"
-                        className="check"
-                        checked={it.status === 'done'}
-                        aria-label={`done: ${titleOf(it)}`}
-                        onChange={(e) => update.mutate({ id: it.id, change: { status: e.target.checked ? 'done' : 'todo' } })}
-                      />
-                    ) : (
-                      <span className="agenda-bar" aria-hidden />
-                    )}
-                    <button type="button" className="agenda-title" onClick={() => open(o)}>
-                      <span className="agenda-when">
-                        {it.time ? `${it.time}${it.minutes ? `-${hhmm(minutesOf(it.time) + it.minutes)}` : ''}` : o.date !== o.end ? `until ${short(o.end)}` : 'all day'}
-                      </span>
-                      <span>{titleOf(it)}</span>
-                    </button>
-                  </li>
-                )
-              })}
+              {list.map((o) => (
+                <li key={o.key}>
+                  <Ticket o={o} variant="row" onMenu={occMenu} />
+                </li>
+              ))}
             </ul>
           </section>
         )
