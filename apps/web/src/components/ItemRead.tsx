@@ -4,7 +4,8 @@ import { DAYS, MONTHS, nextOf, occurrences, parse, plusDays, relDay, weekday, ty
 import { openAnywhere, titleOf, useItemChanges } from '../lib/items'
 import { openMenu } from '../lib/menu'
 import { miniMarkdown } from '../lib/minimd'
-import { pinOf } from '../lib/pins'
+import { pinOf, sectionsOf, withPin } from '../lib/pins'
+import { useItems } from '../lib/items'
 import { openAt } from '../lib/repeats'
 import { useStore } from '../lib/store'
 import { facetsOf } from '../lib/categories'
@@ -43,6 +44,23 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
   const o = useAppearance(item)
   const facets = facetsOf(item).filter((t) => !t.startsWith('type:'))
   const pin = pinOf(item)
+  const { data: everything = [] } = useItems({})
+  const pinIn = (e: React.MouseEvent) => {
+    const set = (section: string | null) => update.mutate({ id: item.id, change: { tags: withPin(item.tags ?? [], section) } })
+    const sections = sectionsOf(everything).filter((s) => s !== pin)
+    openMenu(e, [
+      { heading: pin ? `pinned in ${pin}` : 'pin it in' },
+      ...sections.map((s) => ({ label: s, run: () => set(s) })),
+      {
+        label: 'a new section...',
+        run: () => {
+          const name = window.prompt('a new section of the pinboard, e.g. "study" or "this week"')
+          if (name?.trim()) set(name.trim())
+        },
+      },
+      ...(pin ? (['sep', { label: 'unpin', run: () => set(null) }] as const) : []),
+    ])
+  }
   const done = item.status === 'done'
   const body = item.body?.trim() ?? ''
 
@@ -72,6 +90,9 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
         </span>
         {look.calendar && <span className="ticket-cal">{look.calendar.name}</span>}
         <span className="flex-1" />
+        <button type="button" className="btn btn-sm" aria-pressed={Boolean(pin)} onClick={pinIn} title={pin ? `pinned in ${pin}` : 'put it on its pinboard'}>
+          {pin ? 'pinned' : 'pin'}
+        </button>
         <button type="button" className="btn btn-sm btn-accent" onClick={onEdit}>
           edit
         </button>

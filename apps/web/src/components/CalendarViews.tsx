@@ -180,6 +180,8 @@ interface Placed {
   end: number
   col: number
   cols: number
+  /** Tasks due at the same moment, shown as one "3 tasks" block (as Google does). */
+  group?: Occurrence[]
 }
 
 /** Side by side where they overlap, full width where they do not. */
@@ -229,10 +231,22 @@ export function TimeGrid({ days, occ, onDraft, pick }: ViewProps & { days: strin
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const allDay = (day: string) => occ.filter((o) => covers(o, day) && !o.item.time)
+  // Tasks due at the same moment (three lab reports at 23:00) make one
+  // block that opens a list, the way Google Calendar shows them; events
+  // stay side by side.
   const timed = (day: string) => {
     const shown = occ.filter((o) => o.date === day && o.item.time && !(drag?.moved && drag.o.key === o.key))
-    return place(shown)
+    const together = new Map<string, Occurrence[]>()
+    for (const o of shown) if (o.item.kind === 'task' && !o.item.minutes) together.set(o.item.time!, [...(together.get(o.item.time!) ?? []), o])
+    const grouped = new Set([...together.values()].filter((g) => g.length > 1).flat().map((o) => o.key))
+    const placed = place([...shown.filter((o) => !grouped.has(o.key)), ...[...together.values()].filter((g) => g.length > 1).map((g) => g[0])])
+    for (const p of placed) {
+      const g = together.get(p.o.item.time!)
+      if (g && g.length > 1 && g[0].key === p.o.key) p.group = g
+    }
+    return placed
   }
+  const [pop, setPop] = useState<{ day: string; x: number; y: number; only: Set<string> } | null>(null)
 
   // Press on an empty hour and drag down: a new event for that stretch.
   const minuteAt = (e: { clientY: number }, col: HTMLElement) => {
@@ -288,6 +302,7 @@ export function TimeGrid({ days, occ, onDraft, pick }: ViewProps & { days: strin
   const cols = { gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }
   return (
     <div className="tg">
+      {pop && <DayPopover day={pop.day} x={pop.x} y={pop.y} occ={occ} only={pop.only} onClose={() => setPop(null)} onDay={() => setPop(null)} />}
       <div className="tg-head" style={cols}>
         <span />
         {days.map((d) => (
@@ -324,9 +339,24 @@ export function TimeGrid({ days, occ, onDraft, pick }: ViewProps & { days: strin
           </div>
           {days.map((d) => (
             <div key={d} className="tg-col" data-day={d} data-today={d === today() || undefined} onPointerDown={press(d)}>
-              {timed(d).map((p) => (
-                <Block key={p.o.key} p={p} onMove={start(p.o, 'move')} onResize={start(p.o, 'resize')} onMenu={occMenu} />
-              ))}
+              {timed(d).map((p) =>
+                p.group ? (
+                  <button
+                    key={`group-${p.o.key}`}
+                    type="button"
+                    className="ticket ticket-block ticket-group"
+                    style={{ top: (p.start / 60) * HOUR, height: 22, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` }}
+                    onClick={(e) => setPop({ day: d, x: e.clientX, y: e.clientY, only: new Set(p.group!.map((o) => o.key)) })}
+                    title={p.group.map((o) => o.item.title).join(', ')}
+                  >
+                    <span className="ticket-line">
+                      <span className="ticket-title">{p.group.length} tasks</span>
+                    </span>
+                  </button>
+                ) : (
+                  <Block key={p.o.key} p={p} onMove={start(p.o, 'move')} onResize={start(p.o, 'resize')} onMenu={occMenu} />
+                ),
+              )}
               {drag?.moved && drag.date === d && drag.o.item.time && (
                 <div className="tg-block tg-ghost" style={{ top: (drag.start / 60) * HOUR, height: (drag.minutes / 60) * HOUR, left: 2, right: 2, ...colorStyle(colorOf(drag.o.item)) }}>
                   <span className="cal-chip-time">
@@ -605,12 +635,12 @@ export function QuickCreate({ draft, onClose }: { draft: Draft; onClose: () => v
 
 // --- a day's tickets, from a month cell's "+n" -------------------------------
 
-function DayPopover({ day, x, y, occ, onClose, onDay }: { day: string; x: number; y: number; occ: Occurrence[]; onClose: () => void; onDay: (day: string) => void }) {
+function DayPopover({ day, x, y, occ, onClose, onDay, only }: { day: string; x: number; y: number; occ: Occurrence[]; onClose: () => void; onDay: (day: string) => void; only?: Set<string> }) {
   const occMenu = useOccurrenceMenu()
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x, top: y })
   const list = occ
-    .filter((o) => covers(o, day))
+    .filter((o) => covers(o, day) && (!only || only.has(o.key)))
     .sort((a, b) => Number(Boolean(a.item.time)) - Number(Boolean(b.item.time)) || (a.item.time ?? '').localeCompare(b.item.time ?? ''))
   // Kept on screen.
   useLayoutEffect(() => {

@@ -16,6 +16,7 @@ import { KeyCap } from './KeyCap'
 import { GoogleImport } from './GoogleImport'
 import { ReminderChips } from './Reminders'
 import { TypesSheet } from './TypesSheet'
+import { PinsPanel } from './PinsPanel'
 
 // The time wall: a calendar the way Google's works, and a task list beside
 // it. Everything on it is an item (see lib/items): an event has a day, a
@@ -81,6 +82,12 @@ export function TimeWall() {
   const [agendaDays, setAgendaDays] = useState(AGENDA_STEP)
   const [filters, setFilters] = useState(false)
   const [importing, setImporting] = useState(false)
+  // The pins beside the calendar, to drag onto it: open or not is remembered.
+  const [pinsOpen, setPinsOpenState] = useState(() => remembered<string>('prismo.cal.pinsopen', 'off', ['on', 'off']) === 'on')
+  const setPinsOpen = (on: boolean) => {
+    setPinsOpenState(on)
+    remember('prismo.cal.pinsopen', on ? 'on' : 'off')
+  }
   // The cut-out: days picked one by one (shift picks a run), then shown on
   // their own, side by side. Not remembered.
   const [picking, setPicking] = useState(false)
@@ -303,6 +310,9 @@ export function TimeWall() {
               + new
             </button>
           )}
+          <button type="button" className="btn btn-sm" aria-pressed={pinsOpen} onClick={() => setPinsOpen(!pinsOpen)} title="the pins beside the calendar, to drag onto it">
+            pins
+          </button>
           {!cut && !picking && ['3day', 'week', 'month', 'months', 'day'].includes(view) && (
             <button type="button" className="btn btn-sm" onClick={() => setPicking(true)} title="pick days and see only those">
               cut out
@@ -363,6 +373,7 @@ export function TimeWall() {
           )}
         </div>
       </div>
+      {pinsOpen && <PinsPanel onClose={() => setPinsOpen(false)} />}
       {draft && <QuickCreate draft={draft} onClose={() => setDraft(null)} />}
     </section>
   )
