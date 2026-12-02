@@ -138,6 +138,8 @@ func describeChange(b, a store.Item, ticked bool) string {
 	add(pinB != pinA && pinA == "", "unpinned")
 	add(!slices.Equal(withoutPins(b.Tags), withoutPins(a.Tags)), "tags")
 	add(!eq(b.CollectionID, a.CollectionID), "folder")
+	add(!eq(b.ParentID, a.ParentID) && a.ParentID != nil, "now a step of another ticket")
+	add(!eq(b.ParentID, a.ParentID) && a.ParentID == nil, "no longer a step")
 	add(deref(b.Body) != deref(a.Body), "notes")
 	add(string(b.Canvas) != string(a.Canvas), "the board")
 	if len(parts) == 0 {

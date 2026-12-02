@@ -74,6 +74,8 @@ export interface Item {
   /** JSON Canvas; boards only, only when one item is read. */
   canvas?: Canvas
   collection_id: string | null
+  /** The ticket this one is a step of, or null. */
+  parent_id: string | null
   status: ItemStatus | null
   done_at: string | null
   date: string | null
@@ -194,6 +196,7 @@ export type ItemChange = Partial<{
   exceptions: Record<string, Exception>
   reminders: number[] | null
   progress: number | null
+  parent_id: string | null
   trashed: boolean
   /** The version read; a body or canvas change is refused if it moved on. */
   version: number

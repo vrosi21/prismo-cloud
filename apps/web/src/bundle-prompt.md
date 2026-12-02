@@ -40,6 +40,8 @@ added as new: importing the same file twice makes everything twice. Leave out
 | `exceptions` | one appearance of a repeat changed | needs `repeat`; see below |
 | `color` | `1` red, `2` orange, `3` yellow, `4` green, `5` cyan, `6` purple | a card on a board takes it |
 | `tags` | `["dsai", "course:mai3", "type:test"]` | lowercase, at most 40 characters each, at most 30 |
+| `progress` | how far along, `0` to `100` | shows as a bar under the card; leave it out on a step |
+| `parent` | the `ref` of the task or event this one is a step of | tasks and events only; the parent's bar then counts its steps |
 | `canvas` | the board itself | boards only; see below |
 
 **Task or event?** Something to *do* or hand in (it can be ticked off) is a `task`; a

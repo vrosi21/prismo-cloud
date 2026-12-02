@@ -1,7 +1,8 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { Item } from '../api'
 import { DAYS, MONTHS, nextOf, occurrences, parse, plusDays, relDay, weekday, type Occurrence } from '../lib/days'
-import { openAnywhere, titleOf, useItemChanges } from '../lib/items'
+import { openAnywhere, openItem, titleOf, useItemChanges } from '../lib/items'
+import { useFamily } from '../lib/family'
 import { openMenu } from '../lib/menu'
 import { miniMarkdown } from '../lib/minimd'
 import { pinOf, sectionsOf, withPin } from '../lib/pins'
@@ -15,6 +16,7 @@ import { ticketColor, useTick, whenOf } from './Ticket'
 import { TicketNotes } from './TicketNotes'
 import { FacetChip } from './FacetChip'
 import { ItemProgress } from './Progress'
+import { AddStep, StepCount, StepList } from './Steps'
 
 // An item to read: what it is, when, its text, what it links to, its
 // notes. "edit" turns the same window into the form (ItemForm).
@@ -67,6 +69,7 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
   const done = (o?.item.status ?? item.status) === 'done'
   const canTick = item.kind === 'task' || item.kind === 'event'
   const body = item.body?.trim() ?? ''
+  const parent = useFamily().parentOf(item)
 
   const when: ReactNode = o ? (
     <>
@@ -121,6 +124,14 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
         <h2 data-done={done || undefined}>{titleOf(item)}</h2>
       </div>
       {when && <p className="item-read-when">{when}</p>}
+      {parent && (
+        <p className="item-read-when">
+          <span className="dim">a step of </span>
+          <button type="button" className="link-btn" onClick={() => openItem.set(parent.id)}>
+            {titleOf(parent)}
+          </button>
+        </p>
+      )}
       <ItemProgress it={item} />
       {(facets.length > 0 || pin || item.status === 'doing' || item.status === 'waiting') && (
         <div className="flex flex-wrap gap-1">
@@ -138,6 +149,16 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
         <button type="button" className="link-btn self-start dim" onClick={onEdit}>
           &gt; no text yet: add some
         </button>
+      )}
+
+      {canTick && (
+        <div className="flex flex-col gap-1">
+          <span className="label !m-0 flex items-center gap-2">
+            steps <StepCount parent={item} />
+          </span>
+          <StepList parent={item} />
+          <AddStep parent={item} />
+        </div>
       )}
 
       {(item.kind === 'task' || item.kind === 'event') && <TicketNotes item={item} appearance={o} />}

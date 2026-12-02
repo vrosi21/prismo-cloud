@@ -789,6 +789,31 @@ r = await call('PATCH', `/v1/items/${prog?.id}`, { body: { progress: null } })
 check('progress is cleared', r.status === 200 && r.json?.progress === null, r.text.slice(0, 160))
 await call('DELETE', `/v1/items/${prog?.id}?permanent=1`)
 
+// --- steps: a ticket under another one ---
+r = await call('POST', '/v1/items', { body: { kind: 'task', title: 'parent smoke', tags: ['type:project'] } })
+const par = r.json
+r = await call('POST', '/v1/items', { body: { kind: 'task', title: 'step smoke', parent_id: par?.id } })
+const kid = r.json
+check('a task is made under a parent', r.status === 201 && kid?.parent_id === par?.id, r.text.slice(0, 160))
+r = await call('GET', `/v1/items?parent=${par?.id}`)
+check('the steps of a parent are listed', r.status === 200 && r.json.items.length === 1 && r.json.items[0].id === kid?.id, r.text.slice(0, 160))
+r = await call('PATCH', `/v1/items/${par?.id}`, { body: { parent_id: kid?.id } })
+check('a parent cannot go under its own step', r.status === 400, `${r.status} ${r.text.slice(0, 120)}`)
+r = await call('PATCH', `/v1/items/${kid?.id}`, { body: { parent_id: kid?.id } })
+check('an item cannot be its own parent', r.status === 400, String(r.status))
+r = await call('POST', '/v1/items', { body: { kind: 'notebook', title: 'nb smoke' } })
+const nbp = r.json
+r = await call('PATCH', `/v1/items/${kid?.id}`, { body: { parent_id: nbp?.id } })
+check('a notebook is not a parent', r.status === 400, String(r.status))
+r = await call('PATCH', `/v1/items/${kid?.id}`, { body: { parent_id: '00000000-0000-7000-8000-000000000000' } })
+check('a parent that does not exist is refused', r.status === 400, String(r.status))
+r = await call('PATCH', `/v1/items/${kid?.id}`, { body: { parent_id: null } })
+check('a step is set free', r.status === 200 && r.json?.parent_id === null, r.text.slice(0, 160))
+for (const x of [kid, par, nbp]) {
+  await call('DELETE', `/v1/items/${x?.id}`)
+  await call('DELETE', `/v1/items/${x?.id}?permanent=1`)
+}
+
 // --- logout ---
 r = await call('POST', '/v1/auth/logout')
 r = await call('GET', '/v1/me')

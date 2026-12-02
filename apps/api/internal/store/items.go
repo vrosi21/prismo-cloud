@@ -23,15 +23,17 @@ type Item struct {
 	Body         *string         `json:"body,omitempty"`
 	Canvas       json.RawMessage `json:"canvas,omitempty"`
 	CollectionID *string         `json:"collection_id"`
-	Status       *string         `json:"status"`
-	DoneAt       *time.Time      `json:"done_at"`
-	Date         *string         `json:"date"`     // 2006-01-02
-	Time         *string         `json:"time"`     // 15:04
-	EndDate      *string         `json:"end_date"` // last day of a multi-day item
-	Minutes      *int            `json:"minutes"`  // length of a timed item
-	Repeat       *string         `json:"repeat"`
-	RepeatUntil  *string         `json:"repeat_until"` // last day a repeat may fall on
-	Color        *int            `json:"color"`
+	// The ticket this one is a step of (migration 0018), or null.
+	ParentID    *string    `json:"parent_id"`
+	Status      *string    `json:"status"`
+	DoneAt      *time.Time `json:"done_at"`
+	Date        *string    `json:"date"`     // 2006-01-02
+	Time        *string    `json:"time"`     // 15:04
+	EndDate     *string    `json:"end_date"` // last day of a multi-day item
+	Minutes     *int       `json:"minutes"`  // length of a timed item
+	Repeat      *string    `json:"repeat"`
+	RepeatUntil *string    `json:"repeat_until"` // last day a repeat may fall on
+	Color       *int       `json:"color"`
 	// Categories: "dsai" is one, "course:mai3" a facet inside it.
 	Tags []string `json:"tags"`
 	// Exceptions of a repeating item, by the day each would have had.
@@ -88,6 +90,7 @@ type ItemFields struct {
 	Exceptions        map[string]Exception
 	Reminders         []int32 // nil: the default
 	Progress          *int
+	ParentID          *string
 	Trashed           bool
 }
 
@@ -97,7 +100,7 @@ var ErrConflict = errors.New("changed elsewhere")
 const itemCols = `i.id::text, i.kind, i.title, left(i.body, 280), i.collection_id::text, i.status, i.done_at,
 	to_char(i.due_date, 'YYYY-MM-DD'), to_char(i.due_time, 'HH24:MI'), to_char(i.end_date, 'YYYY-MM-DD'),
 	i.minutes, i.repeat, to_char(i.repeat_until, 'YYYY-MM-DD'), i.color, i.tags, i.exceptions,
-	i.version, i.created_at, i.updated_at, i.deleted_at, i.reminders, i.progress`
+	i.version, i.created_at, i.updated_at, i.deleted_at, i.reminders, i.progress, i.parent_id::text`
 
 func scanItem(row pgx.Row, extra ...any) (Item, error) {
 	var it Item
@@ -105,7 +108,7 @@ func scanItem(row pgx.Row, extra ...any) (Item, error) {
 	var exceptions []byte
 	dest := append([]any{&it.ID, &it.Kind, &it.Title, &it.Excerpt, &it.CollectionID, &it.Status, &it.DoneAt,
 		&it.Date, &it.Time, &it.EndDate, &it.Minutes, &it.Repeat, &it.RepeatUntil, &color, &it.Tags, &exceptions,
-		&it.Version, &it.CreatedAt, &it.UpdatedAt, &it.DeletedAt, &it.Reminders, &progress}, extra...)
+		&it.Version, &it.CreatedAt, &it.UpdatedAt, &it.DeletedAt, &it.Reminders, &progress, &it.ParentID}, extra...)
 	err := row.Scan(dest...)
 	if color != nil {
 		c := int(*color)
@@ -132,6 +135,7 @@ type ItemQuery struct {
 	Someday      bool
 	Kinds        []string
 	CollectionID string // a folder id, "none" for the top level, "" for anywhere
+	ParentID     string // the steps of this ticket only
 	Query        string
 	IDs          []string
 	Trashed      bool
@@ -169,6 +173,9 @@ func (s *Store) ListItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 	if len(q.Kinds) > 0 {
 		add("i.kind = any($%d)", q.Kinds)
+	}
+	if q.ParentID != "" {
+		add("i.parent_id = $%d", q.ParentID)
 	}
 	if q.CollectionID == "none" {
 		conds = append(conds, "i.collection_id is null")
@@ -233,12 +240,12 @@ func (s *Store) CreateItem(ctx context.Context, ownerID string, f ItemFields) (I
 	var id string
 	err := s.Pool.QueryRow(ctx,
 		`insert into items (owner_id, kind, title, body, canvas, collection_id, status, done_at,
-		                    due_date, due_time, end_date, minutes, repeat, repeat_until, color, tags, exceptions, reminders, progress)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18, $19)
+		                    due_date, due_time, end_date, minutes, repeat, repeat_until, color, tags, exceptions, reminders, progress, parent_id)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, $20)
 		 returning id::text`,
 		ownerID, f.Kind, f.Title, f.Body, nullJSON(f.Canvas), f.CollectionID, f.Status, f.DoneAt,
 		f.Date, f.Time, f.EndDate, f.Minutes, f.Repeat, f.RepeatUntil, f.Color, tagsOrEmpty(f.Tags),
-		exceptionsJSON(f.Exceptions), f.Reminders, f.Progress).Scan(&id)
+		exceptionsJSON(f.Exceptions), f.Reminders, f.Progress, f.ParentID).Scan(&id)
 	if err != nil {
 		return Item{}, err
 	}
@@ -259,11 +266,12 @@ func (s *Store) UpdateItem(ctx context.Context, ownerID, id string, version int,
 		err := tx.QueryRow(ctx,
 			`select kind, title, body, canvas, collection_id::text, status, done_at,
 			        to_char(due_date, 'YYYY-MM-DD'), to_char(due_time, 'HH24:MI'), to_char(end_date, 'YYYY-MM-DD'),
-			        minutes, repeat, to_char(repeat_until, 'YYYY-MM-DD'), color, tags, exceptions, version, deleted_at, reminders, progress
+			        minutes, repeat, to_char(repeat_until, 'YYYY-MM-DD'), color, tags, exceptions, version, deleted_at, reminders, progress,
+			        parent_id::text
 			 from items where owner_id = $1 and id = $2 for update`, ownerID, id).
 			Scan(&f.Kind, &f.Title, &f.Body, &f.Canvas, &f.CollectionID, &f.Status, &f.DoneAt,
 				&f.Date, &f.Time, &f.EndDate, &f.Minutes, &f.Repeat, &f.RepeatUntil, &color, &f.Tags, &exceptions,
-				&cur, &deleted, &f.Reminders, &f.Progress)
+				&cur, &deleted, &f.Reminders, &f.Progress, &f.ParentID)
 		if err != nil {
 			return notFound(err)
 		}
@@ -288,11 +296,12 @@ func (s *Store) UpdateItem(ctx context.Context, ownerID, id string, version int,
 			        status = $8, done_at = $9, due_date = $10, due_time = $11, end_date = $12,
 			        minutes = $13, repeat = $14, repeat_until = $15, color = $16, tags = $17,
 			        deleted_at = case when $18 then coalesce(deleted_at, now()) end,
-			        version = version + $19, exceptions = $20::jsonb, reminders = $21, progress = $22, updated_at = now()
+			        version = version + $19, exceptions = $20::jsonb, reminders = $21, progress = $22,
+			        parent_id = $23, updated_at = now()
 			 where owner_id = $1 and id = $2`,
 			ownerID, id, f.Kind, f.Title, f.Body, nullJSON(f.Canvas), f.CollectionID,
 			f.Status, f.DoneAt, f.Date, f.Time, f.EndDate, f.Minutes, f.Repeat, f.RepeatUntil, f.Color,
-			tagsOrEmpty(f.Tags), f.Trashed, boolInt(content), exceptionsJSON(f.Exceptions), f.Reminders, f.Progress)
+			tagsOrEmpty(f.Tags), f.Trashed, boolInt(content), exceptionsJSON(f.Exceptions), f.Reminders, f.Progress, f.ParentID)
 		return err
 	})
 	if err != nil {
@@ -387,4 +396,36 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// ParentProblem says why parentID cannot hold childID ("" for an item not
+// made yet), or "": the parent must be the owner's task or event, and not
+// the child itself or one of its own steps.
+func (s *Store) ParentProblem(ctx context.Context, ownerID, childID, parentID string) (string, error) {
+	var kind *string
+	var chain []string
+	err := s.Pool.QueryRow(ctx,
+		`with recursive up (id, parent_id, depth) as (
+		   select id, parent_id, 0 from items where owner_id = $1 and id = $2
+		   union all
+		   select i.id, i.parent_id, up.depth + 1 from items i join up on i.id = up.parent_id
+		    where i.owner_id = $1 and up.depth < 64
+		 )
+		 select (select kind from items where owner_id = $1 and id = $2),
+		        coalesce((select array_agg(id::text) from up), '{}')`,
+		ownerID, parentID).Scan(&kind, &chain)
+	switch {
+	case err != nil:
+		return "", err
+	case kind == nil:
+		return "no such parent item", nil
+	case *kind != "task" && *kind != "event":
+		return "a parent is a task or an event", nil
+	}
+	for _, id := range chain {
+		if id == childID {
+			return "an item cannot sit under itself or one of its own steps", nil
+		}
+	}
+	return "", nil
 }

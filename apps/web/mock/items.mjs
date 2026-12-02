@@ -33,6 +33,7 @@ export function itemRoutes({ uuid, body, collections }) {
       exceptions: {},
       reminders: null,
       progress: null,
+      parent_id: null,
       version: 1,
       created_at: now(),
       updated_at: now(),

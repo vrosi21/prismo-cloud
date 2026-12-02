@@ -3,7 +3,7 @@
 // (the /prismo skill) and for people. No dependencies; Node 22 or newer.
 //
 //   node prismo.mjs list [--q text] [--kind task,event] [--tag dsai] [--from 2026-11-01 --to 2026-11-30]
-//                        [--folder school/dsai] [--pinned] [--done] [--json]
+//                        [--folder school/dsai] [--parent <id>] [--pinned] [--done] [--json]
 //   node prismo.mjs agenda [--from 2026-11-30] [--days 7] [--tag dsai] [--someday] [--json]
 //                        (day by day, repeats worked out, late tasks first)
 //   node prismo.mjs get <id>
@@ -148,7 +148,8 @@ function line(it, paths) {
   const when = [it.date, it.time, it.repeat ? `(${it.repeat}${it.repeat_until ? ` until ${it.repeat_until}` : ''})` : ''].filter(Boolean).join(' ')
   const tags = (it.tags ?? []).map((t) => `#${t}`).join(', ')
   const folder = it.collection_id ? paths.get(it.collection_id) : ''
-  return [it.id, it.kind.padEnd(8), it.status ? `[${it.status}]` : '', JSON.stringify(it.title), when, tags, folder && `in ${folder}`]
+  const step = it.parent_id ? `step of ${it.parent_id}` : ''
+  return [it.id, it.kind.padEnd(8), it.status ? `[${it.status}]` : '', JSON.stringify(it.title), when, tags, folder && `in ${folder}`, step]
     .filter(Boolean)
     .join('  ')
 }
@@ -230,6 +231,7 @@ const commands = {
       q.set('to', flags.to || flags.from)
     }
     if (flags.folder) q.set('collection', await folderId(flags.folder, false))
+    if (flags.parent) q.set('parent', String(flags.parent))
     let { items } = await call('GET', `/v1/items?${q}`)
     if (flags.tag) items = items.filter((it) => String(flags.tag).split(',').every((t) => it.tags?.includes(t.trim().toLowerCase())))
     if (flags.pinned) items = items.filter((it) => it.tags?.some((t) => t.startsWith('pin:')))
@@ -324,11 +326,12 @@ const commands = {
       refs.add(it.ref)
     }
     for (const [x, y] of b.links ?? []) if (!refs.has(x) || !refs.has(y)) fail(`link ${x} -> ${y} names a ref that is not in the file`)
+    for (const it of b.items) if (it.parent && !refs.has(it.parent)) fail(`"${it.ref}" has parent "${it.parent}", which is not in the file`)
     const folder = flags.folder ? await folderId(flags.folder) : null
     const ids = new Map()
     const boards = []
     for (const pass of ['things', 'boards']) {
-      for (const { ref, ...item } of b.items) {
+      for (const { ref, parent: _parent, ...item } of b.items) {
         if ((item.kind === 'board') !== (pass === 'boards')) continue
         const fields = await change({ ...item, ...(item.collection_id === undefined && item.folder === undefined ? { collection_id: folder } : {}) })
         if (fields.canvas) {
@@ -349,6 +352,7 @@ const commands = {
       }
     }
     for (const [x, y] of b.links ?? []) await call('POST', `/v1/items/${ids.get(x)}/links`, { to: ids.get(y) })
+    for (const it of b.items) if (it.parent) await call('PATCH', `/v1/items/${ids.get(it.ref)}`, { parent_id: ids.get(it.parent) })
     console.log(`added ${b.items.length} items and ${(b.links ?? []).length} links${flags.folder ? ` in ${flags.folder}` : ''}`)
     for (const id of boards) console.log(`board ${id}`)
   },

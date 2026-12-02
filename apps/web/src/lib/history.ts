@@ -78,6 +78,7 @@ export function snapshotOf(it: Item): ItemChange {
     exceptions: it.exceptions ?? {},
     reminders: it.reminders ?? null,
     progress: it.progress ?? null,
+    parent_id: it.parent_id ?? null,
   }
 }
 
@@ -92,6 +93,7 @@ export function describe(it: Pick<Item, 'title' | 'kind'>, change: ItemChange): 
   if ('title' in change) return `renamed ${name}`
   if ('collection_id' in change) return `moved ${name} to another folder`
   if ('tags' in change) return `changed the tags of ${name}`
+  if ('parent_id' in change) return change.parent_id ? `made ${name} a step` : `${name} is no longer a step`
   if ('progress' in change) return change.progress === null ? `cleared the progress of ${name}` : `set ${name} to ${change.progress}%`
   return `changed ${name}`
 }

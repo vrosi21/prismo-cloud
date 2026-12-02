@@ -9,6 +9,7 @@ import { boardOf, pinOf, withPin } from '../lib/pins'
 import { useGroupOf } from '../lib/calendars'
 import { FacetChip } from './FacetChip'
 import { ItemProgress } from './Progress'
+import { StepList } from './Steps'
 import { openMenu } from '../lib/menu'
 import { useItemEntries } from './Menus'
 import { Cube, Prismo } from './sprites'
@@ -77,6 +78,8 @@ export function Pinned({ board = null }: { board?: string | null }) {
       .sort(([a], [b]) => (a === NONE ? 1 : b === NONE ? -1 : a.localeCompare(b)))
       .map(([cat, sections]) => [cat, [...sections].sort(([a], [b]) => a.localeCompare(b)).map(([s, pins]) => [s, pins.sort(order)] as const)] as const)
   }, [all, board, groupOf])
+  // A pinned step whose parent is on this board shows under the parent.
+  const shown = useMemo(() => new Set(cats.flatMap(([, sections]) => sections.flatMap(([, pins]) => pins.map((p) => p.it.id)))), [cats])
 
   const unpin = async (pins: Pin[]) => {
     try {
@@ -110,7 +113,7 @@ export function Pinned({ board = null }: { board?: string | null }) {
           <h2 className="uppercase">{cat || 'no category'}</h2>
           <div className="pins-grid">
             {sections.map(([section, pins]) => {
-              const live = pins.filter((p) => !p.done)
+              const live = pins.filter((p) => !p.done && !(p.it.parent_id && shown.has(p.it.parent_id)))
               const gone = pins.filter((p) => p.done)
               return (
                 <div key={section} className="pins-col panel px">
@@ -164,6 +167,7 @@ function PinRow({ p, onToggle, onMenu }: { p: Pin; onToggle: () => void; onMenu:
         <span className={soon === 'today' || soon.startsWith('today ') || soon.startsWith('tomorrow') ? 'pin-soon' : 'dim'}>{soon}</span>
       </span>
       <ItemProgress it={it} />
+      <StepList parent={it} open={false} />
     </li>
   )
 }

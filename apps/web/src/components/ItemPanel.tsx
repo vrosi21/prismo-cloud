@@ -19,6 +19,7 @@ import { ownStyleOf, STYLES, typeOf, useChapterColors, useLookOf, useTypes, with
 import { TypeSample } from './TypesSheet'
 import { ItemRead } from './ItemRead'
 import { ProgressPicker } from './Progress'
+import { ParentPick } from './Steps'
 
 const NotebookEditor = lazy(() => import('./NotebookEditor'))
 
@@ -299,6 +300,12 @@ export function ItemForm({ item, onClose, onView, full = false }: { item: Item; 
       <Row label="progress">
         <ProgressPicker it={item} />
       </Row>
+
+      {(item.kind === 'task' || item.kind === 'event') && (
+        <Row label="step of">
+          <ParentPick item={item} />
+        </Row>
+      )}
 
       <Tags item={item} onSave={(tags) => set({ tags })} />
       <Pin item={item} onSave={(tags) => set({ tags })} />

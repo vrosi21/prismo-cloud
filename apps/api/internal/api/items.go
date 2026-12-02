@@ -98,6 +98,7 @@ type itemRequest struct {
 	Body         *string         `json:"body"`
 	Canvas       json.RawMessage `json:"canvas"`
 	CollectionID optionalString  `json:"collection_id"`
+	ParentID     optionalString  `json:"parent_id"`
 	Status       optionalString  `json:"status"`
 	Date         optionalString  `json:"date"`
 	Time         optionalString  `json:"time"`
@@ -149,6 +150,7 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 		}
 	}
 	setStr(req.CollectionID, &f.CollectionID)
+	setStr(req.ParentID, &f.ParentID)
 	setStr(req.Status, &f.Status)
 	setStr(req.Date, &f.Date)
 	setStr(req.Time, &f.Time)
@@ -277,6 +279,10 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 		return "colour is 1 to 6"
 	case f.CollectionID != nil && !isUUID(*f.CollectionID):
 		return "collection_id is a folder id"
+	case f.ParentID != nil && !isUUID(*f.ParentID):
+		return "parent_id is an item id"
+	case f.ParentID != nil && f.Kind != "task" && f.Kind != "event":
+		return "only tasks and events sit under a parent"
 	}
 	if f.Canvas != nil {
 		if len(f.Canvas) > maxCanvas {
@@ -455,6 +461,13 @@ func (s *Server) listItems(w http.ResponseWriter, r *http.Request) {
 		}
 		iq.CollectionID = c
 	}
+	if p := q.Get("parent"); p != "" {
+		if !isUUID(p) {
+			writeErr(w, http.StatusBadRequest, "parent is an item id")
+			return
+		}
+		iq.ParentID = p
+	}
 	if ids := q.Get("ids"); ids != "" {
 		for _, id := range strings.Split(ids, ",") {
 			if !isUUID(id) {
@@ -504,6 +517,9 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) {
 	if req.CollectionID.Set && !s.checkCollection(w, r, owner, req.CollectionID.Value) {
 		return
 	}
+	if !s.checkParent(w, r, owner, "", req.ParentID) {
+		return
+	}
 	var f store.ItemFields
 	if msg := req.apply(&f, time.Now()); msg != "" {
 		writeErr(w, http.StatusBadRequest, msg)
@@ -543,6 +559,9 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request) {
 	if req.CollectionID.Set && !s.checkCollection(w, r, owner, req.CollectionID.Value) {
 		return
 	}
+	if !s.checkParent(w, r, owner, id, req.ParentID) {
+		return
+	}
 	// What it was, for the ledger line of a change made through a token.
 	var before *store.Item
 	if who(r).Token != nil {
@@ -578,6 +597,27 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request) {
 }
 
 var errBadItem = errors.New("bad item change")
+
+// checkParent: a parent being set must be one the child may sit under.
+func (s *Server) checkParent(w http.ResponseWriter, r *http.Request, owner, child string, parent optionalString) bool {
+	if !parent.Set || parent.Value == nil {
+		return true
+	}
+	if !isUUID(*parent.Value) {
+		writeErr(w, http.StatusBadRequest, "parent_id is an item id")
+		return false
+	}
+	bad, err := s.store.ParentProblem(r.Context(), owner, child, *parent.Value)
+	if err != nil {
+		serverError(w, r, err)
+		return false
+	}
+	if bad != "" {
+		writeErr(w, http.StatusBadRequest, bad)
+		return false
+	}
+	return true
+}
 
 // deleteItem moves an item to the trash, or with ?permanent=1 deletes one
 // that is already there.

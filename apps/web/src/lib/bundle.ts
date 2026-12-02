@@ -14,11 +14,14 @@ import { api, type Canvas, type CanvasNode, type ItemChange, type ItemKind } fro
 //     "links": [["mai3", "mai3-test2"]]
 //   }
 //
+// "parent": "<ref>" on a task or event makes it a step of another one in
+// the file.
+//
 // "ref" names an item inside the file only. A board card points at one with
 // "ref:<ref>" and becomes "item/<new id>" when imported. Everything is added
 // as new: importing the same file twice makes everything twice.
 
-export type BundleItem = ItemChange & { ref: string; kind: ItemKind }
+export type BundleItem = ItemChange & { ref: string; kind: ItemKind; parent?: string }
 export interface Bundle {
   prismo: 'bundle/1'
   items: BundleItem[]
@@ -35,6 +38,7 @@ export function readBundle(text: string): Bundle {
     refs.add(it.ref)
   }
   for (const [a, z] of b.links ?? []) if (!refs.has(a) || !refs.has(z)) throw new Error(`link ${a} -> ${z} names a ref that is not in the file`)
+  for (const it of b.items) if (it.parent && !refs.has(it.parent)) throw new Error(`"${it.ref}" has parent "${it.parent}", which is not in the file`)
   return b
 }
 
@@ -45,7 +49,7 @@ export function readBundle(text: string): Bundle {
  */
 export async function importBundle(b: Bundle, folder: string | null, progress: (done: number, total: number) => void): Promise<string[]> {
   const ids = new Map<string, string>()
-  const total = b.items.length + (b.links?.length ?? 0)
+  const total = b.items.length + (b.links?.length ?? 0) + b.items.filter((it) => it.parent).length
   let done = 0
   const step = () => progress(++done, total)
 
@@ -62,7 +66,7 @@ export async function importBundle(b: Bundle, folder: string | null, progress: (
 
   const boards: string[] = []
   for (const pass of ['things', 'boards'] as const) {
-    for (const { ref, ...item } of b.items) {
+    for (const { ref, parent: _p, ...item } of b.items) {
       if ((item.kind === 'board') !== (pass === 'boards')) continue
       const fields = { ...item, collection_id: item.collection_id === undefined ? folder : item.collection_id }
       if (fields.canvas) fields.canvas = place(fields.canvas)
@@ -74,6 +78,11 @@ export async function importBundle(b: Bundle, folder: string | null, progress: (
   }
   for (const [a, z] of b.links ?? []) {
     await api.linkItems(ids.get(a)!, ids.get(z)!)
+    step()
+  }
+  for (const it of b.items) {
+    if (!it.parent) continue
+    await api.updateItem(ids.get(it.ref)!, { parent_id: ids.get(it.parent)! })
     step()
   }
   return boards

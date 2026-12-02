@@ -23,7 +23,7 @@ node ~/.claude/skills/prismo/prismo.mjs <command> --as "<your session name>"
 |---|---|
 | `check` | is it set up? (address and token come from the user's environment) |
 | `agenda [--from D] [--days 7] [--tag dsai] [--someday] [--json]` | the plan day by day, repeats and their exceptions worked out, late tasks first: read this before planning |
-| `list [--q text] [--kind task,event] [--tag dsai] [--from D --to D] [--folder a/b] [--pinned] [--done] [--json]` | find items; open ones only unless `--done` |
+| `list [--q text] [--kind task,event] [--tag dsai] [--from D --to D] [--folder a/b] [--parent <id>] [--pinned] [--done] [--json]` | find items; open ones only unless `--done`; `--parent` lists the steps of a ticket |
 | `get <id>` | one item in full (notes, board, links) |
 | `folders` | every folder, as paths |
 | `create '<json>'` | a new item; `"folder": "a/b"` picks or makes the folder |
@@ -42,7 +42,11 @@ Item fields: `title`, `body` (Markdown), `status` (`todo doing waiting done`, ta
 moved, renamed or skipped: `{"2026-11-18": {"title": "rf lab 2"}, "2026-12-23": {"skip": true}}`),
 `color` (1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 purple), `tags`, `reminders`
 (minutes before it starts for a phone notification, `[10, 1440]`; `null` = the default:
-10 min before a timed event, at a task's time, 09:00 for a whole day; `[]` = none). The full rules,
+10 min before a timed event, at a task's time, 09:00 for a whole day; `[]` = none),
+`progress` (`0` to `100`, a bar under the card; `null` = none), `parent_id` (the id of the
+task or event this one is a **step** of: the steps of a project. Only the parent shows a bar,
+and without a progress of its own it counts how many steps are done; `null` = a ticket of its
+own. `list --parent <id>` lists the steps). The full rules,
 and how to write a board, are in [reference/bundle.md](reference/bundle.md).
 
 ## How the user organises things

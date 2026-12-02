@@ -2,37 +2,56 @@ import { useState, type CSSProperties } from 'react'
 import type { Item } from '../api'
 import { useItemChanges } from '../lib/items'
 import { useTypes, typeOf } from '../lib/types'
+import { stepCount, useFamily } from '../lib/family'
 
 // How far along something is, as a bar under its card: on the calendar,
 // the pinboards, in folders and on boards alike. Shown when the item has a
 // progress, or when its type shows one by default (projects).
 
-/** The progress to show for an item: its own, 0 when its type shows one anyway, else null. */
+type Shown = Pick<Item, 'id' | 'progress' | 'tags' | 'parent_id'>
+
+/**
+ * The progress to show for an item: its own; else, with steps, how many of
+ * them are done; else 0 when its type shows a bar anyway (projects). A step
+ * shows none: its parent's bar says how the whole goes.
+ */
 export function useProgressOf() {
   const types = useTypes()
-  return (it: Pick<Item, 'progress' | 'tags'>): number | null => {
+  const family = useFamily()
+  return (it: Shown): number | null => {
     if (it.progress !== null && it.progress !== undefined) return it.progress
+    const { done, total } = stepCount(family.stepsOf(it.id))
+    if (total) return Math.round((done / total) * 100)
+    if (family.parentOf(it)) return null
     const key = typeOf(it)
     return key && types.get(key)?.progress ? 0 : null
   }
 }
 
-export function ProgressBar({ value, label = true }: { value: number; label?: boolean }) {
+export function ProgressBar({ value, label = true, steps }: { value: number; label?: boolean; steps?: string }) {
   return (
     <span className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} title={`${value}% done`}>
       <span className="progress-track">
         <span className="progress-fill" style={{ width: `${value}%` } as CSSProperties} />
       </span>
+      {label && steps && (
+        <span className="progress-num" title="steps done">
+          {steps}
+        </span>
+      )}
       {label && <span className="progress-num">{value}%</span>}
     </span>
   )
 }
 
 /** The bar of an item, if it shows one. */
-export function ItemProgress({ it, label = true }: { it: Pick<Item, 'progress' | 'tags'>; label?: boolean }) {
+export function ItemProgress({ it, label = true }: { it: Shown; label?: boolean }) {
   const progressOf = useProgressOf()
+  const family = useFamily()
   const p = progressOf(it)
-  return p === null ? null : <ProgressBar value={p} label={label} />
+  if (p === null) return null
+  const { done, total } = stepCount(family.stepsOf(it.id))
+  return <ProgressBar value={p} label={label} steps={total ? `${done}/${total}` : undefined} />
 }
 
 const STEPS = [0, 10, 25, 50, 75, 90, 100]
