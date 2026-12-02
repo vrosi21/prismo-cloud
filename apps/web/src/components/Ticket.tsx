@@ -41,9 +41,32 @@ export function Grip({ onPointerDown, label }: { onPointerDown: (e: ReactPointer
   )
 }
 
-/** A tick box of its own: small, in the ticket's colour. */
-export function TicketCheck({ id, title, done }: { id: string; title: string; done: boolean }) {
+/** Whether this appearance can be ticked off: tasks and events can. */
+export const tickable = (o: Occurrence) => o.item.kind === 'task' || o.item.kind === 'event'
+
+/**
+ * Tick an appearance off, or back on. A task or a one-off event: its
+ * status. One day of a repeating event: that day only (its exception).
+ */
+export function useTick() {
   const { update } = useItemChanges()
+  return (o: Occurrence, done: boolean) => {
+    const it = o.item
+    if (it.kind === 'event' && it.repeat) {
+      // The whole set of the series' exceptions, with this day's changed.
+      const ex = { ...(it.exceptions ?? {}) }
+      const x = { ...(ex[o.orig] ?? {}) }
+      if (done) x.done = true
+      else delete x.done
+      ex[o.orig] = x
+      update.mutate({ id: it.id, change: { exceptions: ex } })
+    } else update.mutate({ id: it.id, change: { status: done ? 'done' : 'todo' } })
+  }
+}
+
+/** A tick box of its own: small, in the ticket's colour. */
+export function TicketCheck({ o, title, done }: { o: Occurrence; title: string; done: boolean }) {
+  const tick = useTick()
   return (
     <input
       type="checkbox"
@@ -52,7 +75,7 @@ export function TicketCheck({ id, title, done }: { id: string; title: string; do
       aria-label={`done: ${title}`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => update.mutate({ id, change: { status: e.target.checked ? 'done' : 'todo' } })}
+      onChange={(e) => tick(o, e.target.checked)}
     />
   )
 }
@@ -116,7 +139,7 @@ export function Ticket({ o, variant, onGrip, onMenu, showTime = true, bare = fal
     >
       <div className="ticket-line">
         {onGrip && <Grip onPointerDown={onGrip} label={title} />}
-        {it.status && !bare && <TicketCheck id={it.id} title={title} done={done} />}
+        {tickable(o) && !bare && <TicketCheck o={o} title={title} done={done} />}
         <span className="ticket-dot" aria-hidden />
         {variant === 'chip' && showTime && it.time && <span className="ticket-time">{it.time}</span>}
         <span className="ticket-title">{title}</span>

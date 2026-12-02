@@ -109,6 +109,8 @@ export interface Exception {
   minutes?: number
   title?: string
   skip?: boolean
+  /** This appearance of a repeating event was ticked off. */
+  done?: boolean
 }
 
 export type CalendarGroup = 'me' | 'study' | 'work' | 'projects'

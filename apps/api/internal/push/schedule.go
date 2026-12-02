@@ -91,7 +91,8 @@ func Appearances(it store.Item, from, to string) []Appearance {
 		a := Appearance{Item: it, Date: orig, Orig: orig, Title: it.Title, Time: it.Time, Mins: it.Minutes}
 		skip := false
 		if x, has := it.Exceptions[orig]; has && it.Repeat != nil {
-			skip = x.Skip
+			// Ticked off, this appearance needs no reminder either.
+			skip = x.Skip || x.Done
 			if x.Date != nil {
 				a.Date = *x.Date
 			}

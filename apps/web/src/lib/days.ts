@@ -71,6 +71,7 @@ const withException = (item: Item, x: Exception): Item => ({
   title: x.title ?? item.title,
   time: x.time ?? item.time,
   minutes: x.minutes ?? item.minutes,
+  ...(x.done ? { status: 'done' as const } : {}),
 })
 
 // The n-th day of a repeat, or null where it does not exist (the 31st in a

@@ -55,6 +55,8 @@ type Exception struct {
 	Minutes *int    `json:"minutes,omitempty"`
 	Title   *string `json:"title,omitempty"`
 	Skip    bool    `json:"skip,omitempty"`
+	// Done: this appearance of a repeating event was ticked off.
+	Done bool `json:"done,omitempty"`
 }
 
 // ItemRef names another item, enough to show it as a link.

@@ -51,7 +51,7 @@ export function itemRoutes({ uuid, body, collections }) {
     if (it.date === null && (req.time || req.end_date || req.repeat)) return 'a time, a last day or a repeat needs a day'
     if (it.time === null && req.minutes) return 'a length needs a time'
     if (it.kind === 'task' && !it.status) it.status = 'todo'
-    if (it.kind !== 'task') it.status = null
+    if (it.kind !== 'task' && it.kind !== 'event') it.status = null
     if (it.kind === 'board' && !it.canvas) it.canvas = { nodes: [], edges: [] }
     if (it.kind !== 'board') it.canvas = undefined
     if (!it.date) Object.assign(it, { time: null, end_date: null, repeat: null })

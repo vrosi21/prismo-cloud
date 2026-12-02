@@ -199,7 +199,9 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 		todo := "todo"
 		f.Status = &todo
 	}
-	if f.Kind != "task" {
+	// An event can be ticked off as well (it happened, it is dealt with);
+	// it has no status until then. Notebooks and boards have none.
+	if f.Kind != "task" && f.Kind != "event" {
 		f.Status = nil
 	}
 	if f.Kind == "board" && f.Canvas == nil {
@@ -222,7 +224,7 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 	}
 
 	// A repeating task ticked off moves on to its next day instead.
-	if f.Status != nil && *f.Status == "done" && f.Repeat != nil && f.Date != nil {
+	if f.Kind == "task" && f.Status != nil && *f.Status == "done" && f.Repeat != nil && f.Date != nil {
 		advance(f, now) // the last one, past repeat_until, just stays done
 	}
 	if msg := cleanExceptions(f); msg != "" {

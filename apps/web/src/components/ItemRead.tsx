@@ -11,7 +11,7 @@ import { useStore } from '../lib/store'
 import { facetsOf } from '../lib/categories'
 import { useLookOf } from '../lib/types'
 import { useItemEntries } from './Menus'
-import { ticketColor, whenOf } from './Ticket'
+import { ticketColor, useTick, whenOf } from './Ticket'
 import { TicketNotes } from './TicketNotes'
 import { FacetChip } from './FacetChip'
 
@@ -61,7 +61,10 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
       ...(pin ? (['sep', { label: 'unpin', run: () => set(null) }] as const) : []),
     ])
   }
-  const done = item.status === 'done'
+  const tick = useTick()
+  // Done: the task, the one-off event, or this day of a repeating event.
+  const done = (o?.item.status ?? item.status) === 'done'
+  const canTick = item.kind === 'task' || item.kind === 'event'
   const body = item.body?.trim() ?? ''
 
   const when: ReactNode = o ? (
@@ -105,13 +108,13 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
       </div>
 
       <div className="item-read-title">
-        {item.status && (
+        {canTick && (
           <input
             type="checkbox"
             className="ticket-check"
             checked={done}
-            aria-label="done"
-            onChange={(e) => update.mutate({ id: item.id, change: { status: e.target.checked ? 'done' : 'todo' } })}
+            aria-label={item.repeat && item.kind === 'event' ? 'done, this day' : 'done'}
+            onChange={(e) => (o ? tick(o, e.target.checked) : update.mutate({ id: item.id, change: { status: e.target.checked ? 'done' : 'todo' } }))}
           />
         )}
         <h2 data-done={done || undefined}>{titleOf(item)}</h2>

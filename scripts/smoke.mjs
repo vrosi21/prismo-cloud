@@ -745,6 +745,21 @@ check('a device is removed', r.status === 204)
 await call('DELETE', `/v1/items/${reminded?.id}`)
 await call('DELETE', `/v1/items/${reminded?.id}?permanent=1`)
 
+// --- events can be ticked off ---
+r = await call('POST', '/v1/items', { body: { kind: 'event', title: 'look into masters', date: dayFromNow(1), time: '12:00', minutes: 120 } })
+const ev = r.json
+check('an event starts with no status', r.status === 201 && ev?.status === null, r.text.slice(0, 120))
+r = await call('PATCH', `/v1/items/${ev?.id}`, { body: { status: 'done' } })
+check('an event is ticked off and stays on its day', r.status === 200 && r.json?.status === 'done' && r.json?.date === dayFromNow(1), r.text.slice(0, 160))
+r = await call('POST', '/v1/items', { body: { kind: 'event', title: 'weekly call', date: dayFromNow(1), time: '17:00', repeat: 'weekly' } })
+const weekly = r.json
+r = await call('PATCH', `/v1/items/${weekly?.id}`, { body: { exceptions: { [dayFromNow(8)]: { done: true } } } })
+check('one day of a repeating event is ticked off, the series stays', r.status === 200 && r.json?.exceptions?.[dayFromNow(8)]?.done === true && r.json?.date === dayFromNow(1) && r.json?.status === null, r.text.slice(0, 200))
+for (const x of [ev, weekly]) {
+  await call('DELETE', `/v1/items/${x?.id}`)
+  await call('DELETE', `/v1/items/${x?.id}?permanent=1`)
+}
+
 // --- types of tickets ---
 r = await call('GET', '/v1/types')
 const types = r.json?.types ?? []
