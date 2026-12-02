@@ -13,8 +13,8 @@ import { uploadFiles, uploads } from '../lib/uploads'
 import { Boot, LogLines, Palette, UploadTray, type Command } from './Overlays'
 import { ItemDrawer } from './ItemPanel'
 import { openItem } from '../lib/items'
-import { Menus } from './Menus'
-import { folderEntries, openMenu } from '../lib/menu'
+import { Menus, useFolderEntries } from './Menus'
+import { openMenu } from '../lib/menu'
 import { Room, WallTabs } from './Room'
 import { HistoryButtons } from './HistoryButtons'
 import { BmoFace, Cube, Twist, type Mood } from './sprites'
@@ -291,6 +291,7 @@ interface TreeProps {
 function TreeRow({ node, current, open, toggle, refresh }: TreeProps) {
   const drop = useAssetDrop(node.id, node.name, refresh)
   const navigate = useNavigate()
+  const folderEntries = useFolderEntries()
   const isOpen = open.has(node.id)
   return (
     <>

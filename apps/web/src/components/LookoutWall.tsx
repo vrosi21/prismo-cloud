@@ -48,7 +48,10 @@ export function LookoutWall() {
 
   // The folder open on the right, if it still exists.
   const openFolder = open?.startsWith(FOLDER) ? open.slice(FOLDER.length) || null : null
-  const into = openFolder && tree.byId.has(openFolder) ? openFolder : null
+  const openPage = open && !open.startsWith(FOLDER) && !open.startsWith(PINS) && open !== LEDGER ? list.find((it) => it.id === open) : undefined
+  const near = openFolder ?? openPage?.collection_id ?? null
+  const into = near && tree.byId.has(near) ? near : null
+  const where = into ? `in ${tree.byId.get(into)?.path}` : 'at the top of the library'
   const qc = useQueryClient()
   const itemEntries = useItemEntries()
   const [importing, setImporting] = useState<string | null>(null)
@@ -83,10 +86,10 @@ export function LookoutWall() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('notebook')}>
+          <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('notebook')} title={`a new notebook ${where}`}>
             + notebook
           </button>
-          <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('board')}>
+          <button type="button" className="btn btn-sm btn-accent" disabled={create.isPending} onClick={() => make('board')} title={`a new board ${where}`}>
             + board
           </button>
           <label className="btn btn-sm cursor-pointer" title="add a Prismo bundle (.json): items, links and boards in one file" aria-disabled={importing !== null}>

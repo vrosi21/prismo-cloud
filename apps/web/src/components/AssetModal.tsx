@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api, type Asset, type AssetPatch, type BulkAction, type Kind, type Visibility } from '../api'
-import type { FolderNode } from '../lib/folders'
 import { bytes, copyImage, copyText, displayName, duration, when } from '../lib/format'
 import { errorText, log } from '../lib/log'
 import { useRefreshLibrary } from '../lib/queries'
 import { focusEl, navScope } from '../lib/spatial'
 import { ShareDialog } from './ShareDialog'
+import { FolderPick } from './FolderPick'
 
 // Only fetched when somebody makes a sticker.
 const StickerMaker = lazy(() => import('./StickerMaker').then((m) => ({ default: m.StickerMaker })))
@@ -14,7 +14,6 @@ const StickerMaker = lazy(() => import('./StickerMaker').then((m) => ({ default:
 interface Props {
   asset: Asset
   /** Folders the file can be moved to, with their paths. */
-  folders: FolderNode[]
   onClose: () => void
   onStep: (direction: 1 | -1) => void
 }
@@ -25,7 +24,7 @@ const VISIBILITY_HINT: Record<Visibility, string> = {
   public: 'anyone, and may be indexed',
 }
 
-export function AssetModal({ asset, folders, onClose, onStep }: Props) {
+export function AssetModal({ asset, onClose, onStep }: Props) {
   // Scanlines are chrome; switch them off while a picture is being looked at.
   useEffect(() => {
     document.documentElement.dataset.viewer = 'open'
@@ -86,7 +85,7 @@ export function AssetModal({ asset, folders, onClose, onStep }: Props) {
         </div>
         {/* key: a fresh form per asset, so typed text never leaks to the next one */}
         <div ref={details} className="contents">
-          <Details key={asset.id} asset={asset} folders={folders} onClose={onClose} />
+          <Details key={asset.id} asset={asset} onClose={onClose} />
         </div>
       </div>
     </div>
@@ -118,7 +117,7 @@ function Preview({ asset }: { asset: Asset }) {
   return <img key={asset.id} src={asset.urls.file} alt={displayName(asset)} className="max-h-[60dvh] md:max-h-[78vh] max-w-full object-contain" />
 }
 
-function Details({ asset, folders, onClose }: { asset: Asset; folders: FolderNode[]; onClose: () => void }) {
+function Details({ asset, onClose }: { asset: Asset; onClose: () => void }) {
   const refresh = useRefreshLibrary()
   const [title, setTitle] = useState(asset.title)
   const [tags, setTags] = useState(asset.tags.join(', '))
@@ -233,17 +232,10 @@ function Details({ asset, folders, onClose }: { asset: Asset; folders: FolderNod
       {owner && (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <label>
+            <div className="min-w-0">
               <span className="label">folder</span>
-              <select className="field" value={asset.collection_id ?? ''} onChange={(e) => save.mutate({ collection_id: e.target.value || null })}>
-                <option value="">none (top level)</option>
-                {folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.path}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <FolderPick value={asset.collection_id} onPick={(to) => save.mutate({ collection_id: to })} className="w-full" />
+            </div>
             <label>
               <span className="label">anyone with link</span>
               <select className="field" value={asset.visibility} onChange={(e) => save.mutate({ visibility: e.target.value as Visibility })}>

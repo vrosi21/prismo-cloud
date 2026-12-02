@@ -6,7 +6,7 @@ import { lookout, openItemAs, openOnLookout, titleOf, useItemChanges, useItems }
 import { openMenu } from '../lib/menu'
 import { plainExcerpt } from '../lib/minimd'
 import { useFolderTree } from '../lib/queries'
-import { useItemEntries } from './Menus'
+import { useFolderEntries, useItemEntries } from './Menus'
 import { Cube, FolderIcon, KindIcon } from './sprites'
 import { ItemProgress } from './Progress'
 
@@ -109,6 +109,7 @@ function Tile({ it }: { it: Item }) {
 export function FolderView({ id }: { id: string | null }) {
   const tree = useFolderTree()
   const { create } = useItemChanges()
+  const folderEntries = useFolderEntries()
   const [opts, setOpts] = useState(load)
   const set = (change: Partial<typeof opts>) => {
     const next = { ...opts, ...change }
@@ -188,7 +189,13 @@ export function FolderView({ id }: { id: string | null }) {
             <h3 className="section-title uppercase">folders</h3>
             <div className="folder-view-folders">
               {inside.map((f) => (
-                <button key={f.id} type="button" className="folder-chip" onClick={() => lookout.set(folderKey(f.id))}>
+                <button
+                  key={f.id}
+                  type="button"
+                  className="folder-chip"
+                  onClick={() => lookout.set(folderKey(f.id))}
+                  onContextMenu={(e) => openMenu(e, folderEntries(f.id, [{ label: 'open', run: () => lookout.set(folderKey(f.id)) }, 'sep']))}
+                >
                   <FolderIcon scale={1} />
                   <span className="truncate">{f.name}</span>
                 </button>

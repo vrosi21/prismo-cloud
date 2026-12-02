@@ -49,7 +49,7 @@ function Wall({ assets, header, empty, hasMore = false, loadingMore = false, loa
         loadingMore={loadingMore}
         loadMore={loadMore}
       />
-      {open && <AssetModal asset={open} folders={[]} onClose={close} onStep={step} />}
+      {open && <AssetModal asset={open} onClose={close} onStep={step} />}
     </>
   )
 }

@@ -3,8 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Folder, type Item } from '../api'
 import type { FolderNode } from '../lib/folders'
 import { lookout, titleOf } from '../lib/items'
-import { folderEntries, openMenu } from '../lib/menu'
-import { useItemEntries } from './Menus'
+import { openMenu } from '../lib/menu'
+import { useFolderEntries, useItemEntries } from './Menus'
 import { errorText, log } from '../lib/log'
 import { useFolderTree, useRefreshLibrary } from '../lib/queries'
 import { KindIcon } from './sprites'
@@ -36,6 +36,7 @@ interface Props {
 export function LookoutTree({ items, open, onOpenFolder, when }: Props) {
   const tree = useFolderTree()
   const itemEntries = useItemEntries()
+  const folderEntries = useFolderEntries()
   const [shut, setShutState] = useState(loadShut)
   // undefined: not making one; null: at the top; an id: inside that folder.
   const [making, setMaking] = useState<string | null | undefined>(undefined)
@@ -135,7 +136,7 @@ export function LookoutTree({ items, open, onOpenFolder, when }: Props) {
               type="button"
               className="tree-add"
               onClick={(e) => openMenu(e, folderEntries(n.id))}
-              title="rename, move, delete"
+              title="new notebook or board here, rename, move, delete"
               aria-label={`more for ${n.name}`}
             >
               ...

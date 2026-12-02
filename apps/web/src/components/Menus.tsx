@@ -4,14 +4,14 @@ import type { Item } from '../api'
 import { COLORS, titleOf, useItemChanges, useItems, useWholeItem, openAnywhere, openOnLookout, openItem, openItemAs } from '../lib/items'
 import type { Occurrence } from '../lib/days'
 import { errorText, log } from '../lib/log'
-import { dialog, menu, openMenu, type MenuEntry } from '../lib/menu'
+import { dialog, folderEntries, menu, openMenu, type MenuEntry } from '../lib/menu'
 import { openAt, skipAppearance } from '../lib/repeats'
 import { pinOf, sectionsOf, withPin } from '../lib/pins'
 import { useFolderTree } from '../lib/queries'
 import { useStore } from '../lib/store'
 import { useNarrow } from '../lib/narrow'
 import { FolderPanel } from './FolderPanel'
-import { FolderPick } from './FolderPick'
+import { FolderTree } from './FolderPick'
 
 /** The right-click menu and the dialogs it opens. Mounted once, in the shell. */
 export function Menus() {
@@ -144,21 +144,28 @@ function Dialogs() {
 function MoveItem({ item, onClose }: { item: Item; onClose: () => void }) {
   const whole = useWholeItem()
   return (
-    <div className="panel px flex flex-wrap items-center gap-3 px-3 py-2">
-      <span className="dim shrink-0">&gt; move "{titleOf(item)}" into:</span>
-      <FolderPick
+    <div className="panel px-raised folder-move flex flex-col gap-2 p-3">
+      <span className="dim">&gt; move "{titleOf(item)}" into:</span>
+      <FolderTree
         value={item.collection_id}
         onPick={(to) => {
           if (to !== item.collection_id) void whole.move(item, to)
           onClose()
         }}
-        className="!w-auto max-w-[340px]"
+        onCancel={onClose}
       />
-      <button type="button" className="btn btn-sm" onClick={onClose}>
-        cancel
-      </button>
     </div>
   )
+}
+
+/** A folder's right-click menu: a new notebook or board in it, then the folder's own entries. */
+export function useFolderEntries() {
+  const { create } = useItemChanges()
+  return (folderId: string, extra: MenuEntry[] = []): MenuEntry[] => {
+    const make = (kind: 'notebook' | 'board') => () =>
+      create.mutate({ item: { kind, title: '', collection_id: folderId } }, { onSuccess: (it) => openOnLookout(it.id) })
+    return folderEntries(folderId, [...extra, { label: 'new notebook here', run: make('notebook') }, { label: 'new board here', run: make('board') }])
+  }
 }
 
 /**

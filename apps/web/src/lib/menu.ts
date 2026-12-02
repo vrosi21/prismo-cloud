@@ -38,6 +38,7 @@ export function folderEntries(folderId: string, extra: MenuEntry[] = []): MenuEn
   return [
     ...extra,
     { label: 'new folder inside', run: open('new') },
+    'sep',
     { label: 'rename', run: open('rename') },
     { label: 'move', run: open('move') },
     'sep',

@@ -400,7 +400,7 @@ export function Library({ trashed = false }: { trashed?: boolean }) {
         )}
       </div>
 
-      {open && <AssetModal asset={open} folders={tree.flat} onClose={close} onStep={step} />}
+      {open && <AssetModal asset={open} onClose={close} onStep={step} />}
       {sharing && folder && <ShareDialog target={{ collection_id: folder.id }} name={folder.name} onClose={() => setSharing(false)} />}
     </div>
   )
