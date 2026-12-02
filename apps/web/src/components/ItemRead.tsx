@@ -14,6 +14,7 @@ import { useItemEntries } from './Menus'
 import { ticketColor, useTick, whenOf } from './Ticket'
 import { TicketNotes } from './TicketNotes'
 import { FacetChip } from './FacetChip'
+import { ItemProgress } from './Progress'
 
 // An item to read: what it is, when, its text, what it links to, its
 // notes. "edit" turns the same window into the form (ItemForm).
@@ -120,6 +121,7 @@ export function ItemRead({ item, onEdit, onClose }: { item: Item; onEdit: () => 
         <h2 data-done={done || undefined}>{titleOf(item)}</h2>
       </div>
       {when && <p className="item-read-when">{when}</p>}
+      <ItemProgress it={item} />
       {(facets.length > 0 || pin || item.status === 'doing' || item.status === 'waiting') && (
         <div className="flex flex-wrap gap-1">
           {item.status === 'doing' || item.status === 'waiting' ? <span className="status-pill">{item.status}</span> : null}

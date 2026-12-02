@@ -32,6 +32,7 @@ export function itemRoutes({ uuid, body, collections }) {
       tags: [],
       exceptions: {},
       reminders: null,
+      progress: null,
       version: 1,
       created_at: now(),
       updated_at: now(),
@@ -192,8 +193,8 @@ export function itemRoutes({ uuid, body, collections }) {
       ['deadline', 'deadline', 2, 'bar', ''], ['call', 'call', 5, 'dot', ''], ['event', 'event', null, 'bar', ''],
       ['exam', 'final exam', 1, 'fill', 'Exams'], ['midterm', 'midterm', 1, 'fill', 'Exams'], ['test', 'test', 2, 'outline', 'Tests'],
       ['lab', 'lab call', 5, 'bar', 'Labs'], ['lab-report', 'lab submission', 2, 'bar', 'Lab reports'],
-      ['consultation', 'consultation', 4, 'dot', 'Consultations'], ['appointment', 'appointment', 6, 'outline', ''], ['errand', 'errand', 3, 'underline', ''],
-    ].map(([key, name, color, style, chapter], sort) => [key, { key, name, color, style, chapter, sort }]),
+      ['consultation', 'consultation', 4, 'dot', 'Consultations'], ['project', 'project', 6, 'bar', 'Project'], ['appointment', 'appointment', 6, 'outline', ''], ['errand', 'errand', 3, 'underline', ''],
+    ].map(([key, name, color, style, chapter], sort) => [key, { key, name, color, style, chapter, sort, progress: key === 'project' }]),
   )
 
   return [

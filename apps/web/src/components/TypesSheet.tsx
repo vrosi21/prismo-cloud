@@ -67,6 +67,10 @@ function TypeRow({ t, open, onOpen }: { t: ItemType; open: boolean; onOpen: () =
               onBlur={() => chapter.trim() !== t.chapter && put({ chapter: chapter.trim() })}
             />
           </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={t.progress} onChange={(e) => put({ progress: e.target.checked })} />
+            <span>its items show a progress bar (projects do)</span>
+          </label>
           <button
             type="button"
             className="link-btn self-start text-danger"
@@ -97,7 +101,7 @@ export function TypesList() {
       return
     }
     save.mutate(
-      { key, name, color: null, style: 'bar', chapter: '', sort: (list.at(-1)?.sort ?? 0) + 10 },
+      { key, name, color: null, style: 'bar', chapter: '', sort: (list.at(-1)?.sort ?? 0) + 10, progress: false },
       {
         onSuccess: () => {
           setOpen(key)

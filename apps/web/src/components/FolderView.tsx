@@ -8,6 +8,7 @@ import { plainExcerpt } from '../lib/minimd'
 import { useFolderTree } from '../lib/queries'
 import { useItemEntries } from './Menus'
 import { Cube, FolderIcon, KindIcon } from './sprites'
+import { ItemProgress } from './Progress'
 
 // A folder opened from the lookout's list: what is in it, as tiles. By
 // default boards, then notebooks, then tasks and events, each sorted; or
@@ -85,6 +86,7 @@ function Tile({ it }: { it: Item }) {
           <span className="min-w-0 flex-1 truncate">{titleOf(it)}</span>
         </span>
         {it.excerpt && <span className="item-tile-text">{plainExcerpt(it.excerpt, 90)}</span>}
+        <ItemProgress it={it} />
         <span className="dim text-[length:calc(15px*var(--ft))]">
           {it.date ? `${short(it.date)}${it.time ? ` ${it.time}` : ''} · ` : ''}changed {short(it.updated_at.slice(0, 10))}
         </span>

@@ -109,6 +109,8 @@ type itemRequest struct {
 	Tags         *[]string       `json:"tags"`
 	// Minutes before to remind; null: the default, []: none.
 	Reminders optionalInts `json:"reminders"`
+	// How far along, 0 to 100; null: not given.
+	Progress optionalInt `json:"progress"`
 	// The whole set of exceptions of a repeat; {} clears them.
 	Exceptions *map[string]store.Exception `json:"exceptions"`
 	Trashed    *bool                       `json:"trashed"`
@@ -171,6 +173,12 @@ func (req *itemRequest) apply(f *store.ItemFields, now time.Time) string {
 	}
 	if req.Exceptions != nil {
 		f.Exceptions = *req.Exceptions
+	}
+	if req.Progress.Set {
+		if p := req.Progress.Value; p != nil && (*p < 0 || *p > 100) {
+			return "progress is 0 to 100, or null"
+		}
+		f.Progress = req.Progress.Value
 	}
 	if req.Reminders.Set {
 		r, bad := cleanReminders(req.Reminders.Value)

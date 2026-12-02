@@ -5,6 +5,7 @@ import { plainExcerpt } from '../lib/minimd'
 import { openAt } from '../lib/repeats'
 import { useLookOf } from '../lib/types'
 import { FacetChip } from './FacetChip'
+import { ItemProgress } from './Progress'
 
 // A ticket: one appearance of a task or event, as a card. The same card in
 // month cells, all-day rows, the hours of a day, the agenda and the day
@@ -163,6 +164,7 @@ export function Ticket({ o, variant, onGrip, onMenu, showTime = true, bare = fal
         </div>
       )}
       {desc && <p className="ticket-desc">{desc}</p>}
+      <ItemProgress it={it} label={variant !== 'chip'} />
       {clipped === 'more' && (
         <button
           type="button"

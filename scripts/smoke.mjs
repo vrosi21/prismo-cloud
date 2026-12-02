@@ -775,6 +775,19 @@ check('a key with capitals and spaces is refused', r.status === 400, String(r.st
 r = await call('DELETE', '/v1/types/standup')
 r = await call('GET', '/v1/types')
 check('a type is removed', r.status === 204 || (r.status === 200 && !r.json.types.some((t) => t.key === 'standup')))
+check('projects show progress by default', types.some((t) => t.key === 'project' && t.progress === true) && types.some((t) => t.key === 'deadline' && t.progress === false))
+
+// --- progress on a card ---
+r = await call('POST', '/v1/items', { body: { kind: 'task', title: 'progress smoke', progress: 30 } })
+const prog = r.json
+check('an item is made with a progress', r.status === 201 && prog?.progress === 30, r.text.slice(0, 160))
+r = await call('PATCH', `/v1/items/${prog?.id}`, { body: { progress: 75 } })
+check('progress changes', r.status === 200 && r.json?.progress === 75, r.text.slice(0, 160))
+r = await call('PATCH', `/v1/items/${prog?.id}`, { body: { progress: 150 } })
+check('progress over 100 is refused', r.status === 400, String(r.status))
+r = await call('PATCH', `/v1/items/${prog?.id}`, { body: { progress: null } })
+check('progress is cleared', r.status === 200 && r.json?.progress === null, r.text.slice(0, 160))
+await call('DELETE', `/v1/items/${prog?.id}?permanent=1`)
 
 // --- logout ---
 r = await call('POST', '/v1/auth/logout')

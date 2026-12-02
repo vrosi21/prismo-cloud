@@ -42,7 +42,7 @@ var defaultTypes = []store.ItemType{
 	{Key: "consultation", Name: "consultation", Color: colour(4), Style: "dot", Chapter: "Consultations", Sort: 70},
 	{Key: "seminar", Name: "seminar", Color: colour(3), Style: "underline", Chapter: "Seminar", Sort: 80},
 	{Key: "presentation", Name: "presentation", Color: colour(3), Style: "underline", Chapter: "Seminar", Sort: 81},
-	{Key: "project", Name: "project", Color: colour(6), Style: "bar", Chapter: "Project", Sort: 90},
+	{Key: "project", Name: "project", Color: colour(6), Style: "bar", Chapter: "Project", Sort: 90, Progress: true},
 	{Key: "appointment", Name: "appointment", Color: colour(6), Style: "outline", Sort: 100},
 	{Key: "errand", Name: "errand", Color: colour(3), Style: "underline", Sort: 110},
 	{Key: "workout", Name: "workout", Color: colour(4), Style: "underline", Sort: 120},

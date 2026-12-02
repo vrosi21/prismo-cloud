@@ -93,6 +93,8 @@ export interface Item {
   exceptions: Record<string, Exception>
   /** Minutes before it starts to remind of it; null: the default, []: none. */
   reminders: number[] | null
+  /** How far along, 0..100; null when not given. */
+  progress: number | null
   /** Counts changes to the body or canvas. */
   version: number
   created_at: string
@@ -138,6 +140,8 @@ export interface ItemType {
   /** The notebook chapter its notes go under ("Labs"); "" for none. */
   chapter: string
   sort: number
+  /** Its items show a progress bar even before one is given (projects). */
+  progress: boolean
 }
 
 /** A device that gets notifications. */
@@ -189,6 +193,7 @@ export type ItemChange = Partial<{
   tags: string[]
   exceptions: Record<string, Exception>
   reminders: number[] | null
+  progress: number | null
   trashed: boolean
   /** The version read; a body or canvas change is refused if it moved on. */
   version: number

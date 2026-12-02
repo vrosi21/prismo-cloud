@@ -18,6 +18,7 @@ import { ReminderChips } from './Reminders'
 import { ownStyleOf, STYLES, typeOf, useChapterColors, useLookOf, useTypes, withStyle, withType } from '../lib/types'
 import { TypeSample } from './TypesSheet'
 import { ItemRead } from './ItemRead'
+import { ProgressPicker } from './Progress'
 
 const NotebookEditor = lazy(() => import('./NotebookEditor'))
 
@@ -294,6 +295,10 @@ export function ItemForm({ item, onClose, onView, full = false }: { item: Item; 
       </Row>
 
       {(item.kind === 'task' || item.kind === 'event') && <TypeRows item={item} onSave={(tags) => set({ tags })} />}
+
+      <Row label="progress">
+        <ProgressPicker it={item} />
+      </Row>
 
       <Tags item={item} onSave={(tags) => set({ tags })} />
       <Pin item={item} onSave={(tags) => set({ tags })} />

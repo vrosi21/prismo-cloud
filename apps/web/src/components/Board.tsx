@@ -6,6 +6,7 @@ import { miniMarkdown, plainExcerpt } from '../lib/minimd'
 import { log } from '../lib/log'
 import { openMenu } from '../lib/menu'
 import { useItemEntries } from './Menus'
+import { ItemProgress } from './Progress'
 
 // A board: an endless canvas of notes, cards, frames and arrows, like Miro,
 // stored as JSON Canvas 1.0 (jsoncanvas.org) so it opens in other canvas
@@ -950,6 +951,7 @@ function ItemCard({ it, onToggle }: { it: Item | undefined; onToggle: (it: Item)
         {own ? <span className="dim">{titleOf(it)}</span> : <b className="board-card-title">{titleOf(it)}</b>}
       </div>
       {it.excerpt && <p className="board-card-text">{plainExcerpt(it.excerpt)}</p>}
+      <ItemProgress it={it} />
     </div>
   )
 }

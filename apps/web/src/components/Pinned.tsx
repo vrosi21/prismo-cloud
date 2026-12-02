@@ -8,6 +8,7 @@ import { errorText, log } from '../lib/log'
 import { boardOf, pinOf, withPin } from '../lib/pins'
 import { useGroupOf } from '../lib/calendars'
 import { FacetChip } from './FacetChip'
+import { ItemProgress } from './Progress'
 import { openMenu } from '../lib/menu'
 import { useItemEntries } from './Menus'
 import { Cube, Prismo } from './sprites'
@@ -162,6 +163,7 @@ function PinRow({ p, onToggle, onMenu }: { p: Pin; onToggle: () => void; onMenu:
         )}
         <span className={soon === 'today' || soon.startsWith('today ') || soon.startsWith('tomorrow') ? 'pin-soon' : 'dim'}>{soon}</span>
       </span>
+      <ItemProgress it={it} />
     </li>
   )
 }

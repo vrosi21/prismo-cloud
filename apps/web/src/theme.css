@@ -1634,3 +1634,15 @@ html { background: var(--bg); }
 /* Tasks due at the same moment, as one block. */
 .ticket-group { --tc: var(--accent-deep); justify-content: center; box-shadow: inset 0 0 0 2px var(--tc); background: var(--panel); text-align: left; }
 .ticket-group .ticket-title { font-weight: normal; }
+
+/* --- Progress under a card (components/Progress.tsx) ------------------------ */
+.progress { display: flex; align-items: center; gap: 6px; width: 100%; }
+.progress-track { position: relative; flex: 1; height: 6px; background: color-mix(in srgb, var(--line) 18%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 35%, transparent); }
+.progress-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tc, var(--accent-deep)); }
+.progress-num { flex: none; min-width: 3ch; color: var(--ink-dim); font-family: var(--font-pixel); font-size: calc(7px * var(--fp)); text-align: right; }
+.ticket-chip .progress-track { height: 3px; }
+.progress-range { flex: 1; accent-color: var(--accent-deep); }
+.pin-row .progress { padding-left: 2px; }
+.ticket[data-style="fill"] .progress-fill { background: var(--ink); }
+.ticket[data-style="fill"] .progress-track { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+.ticket[data-style="fill"] .progress-num { color: var(--ink); }
