@@ -1601,3 +1601,13 @@ html { background: var(--bg); }
   line-height: 1.35;
   white-space: nowrap;
 }
+
+/* --- Foldable sections of a side panel (components/SideSection.tsx) -------- */
+.side-section { display: flex; flex-direction: column; gap: 4px; }
+.side-section + .side-section { margin-top: 10px; }
+.side-section-head { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; box-shadow: inset 0 -1px 0 0 color-mix(in srgb, var(--line) 30%, transparent); }
+.side-section-toggle { display: flex; min-width: 0; flex: 1; align-items: center; gap: 8px; padding: 3px 0; color: var(--ink); cursor: pointer; text-align: left; }
+.side-section-toggle:hover .label { color: var(--accent-deep); }
+.side-section-body { display: flex; flex-direction: column; }
+.side-section-head { padding-right: 4px; }
+.side-section-head .btn { flex: none; }

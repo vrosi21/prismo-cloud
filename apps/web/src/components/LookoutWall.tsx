@@ -14,6 +14,7 @@ import { Boundary } from './Boundary'
 import { BundlePrompt } from './BundlePrompt'
 import { FolderPick } from './FolderPick'
 import { LookoutTree } from './LookoutTree'
+import { SideSection } from './SideSection'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
 import { Pinned, usePinboards } from './Pinned'
@@ -28,18 +29,10 @@ import { Cube, KindIcon } from './sprites'
 
 const Board = lazy(() => import('./Board'))
 
-// The lookout wall: notebooks and boards. The list on the left, the one
-// open on the right, as big as the wall. New ones go into the folder picked
-// under the list, so they also show up in the library among the files.
-
-const FOLDER_KEY = 'prismo.lookout.folder'
-function savedFolder(): string {
-  try {
-    return localStorage.getItem(FOLDER_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
+// The lookout wall: notebooks and boards. The list on the left (search,
+// pinboards, folders), the one open on the right, as big as the wall. New
+// ones and imports go into the folder open on the right, else the top of
+// the library, so they also show up there among the files.
 
 export function LookoutWall() {
   const open = useStore(lookout)
@@ -49,21 +42,13 @@ export function LookoutWall() {
   const [browse, setBrowse] = useState(false)
   useEffect(() => setBrowse(false), [open])
   const [q, setQ] = useState('')
-  const [folder, setFolder] = useState(savedFolder)
   const tree = useFolderTree()
   const { create } = useItemChanges()
   const { data: list = [], isPending } = useItems({ kind: 'notebook,board', q: q.trim() || undefined })
 
-  // A folder that was deleted meanwhile is no folder.
-  const into = folder && tree.byId.has(folder) ? folder : null
-  const pickFolder = (id: string) => {
-    setFolder(id)
-    try {
-      localStorage.setItem(FOLDER_KEY, id)
-    } catch {
-      /* not remembered */
-    }
-  }
+  // The folder open on the right, if it still exists.
+  const openFolder = open?.startsWith(FOLDER) ? open.slice(FOLDER.length) || null : null
+  const into = openFolder && tree.byId.has(openFolder) ? openFolder : null
   const qc = useQueryClient()
   const itemEntries = useItemEntries()
   const [importing, setImporting] = useState<string | null>(null)
@@ -121,38 +106,11 @@ export function LookoutWall() {
           <button type="button" className="btn btn-sm" aria-pressed={asking} onClick={() => setAsking(true)} title="instructions for a Claude session to write a file for import">
             prompt
           </button>
+          <button type="button" className="btn btn-sm" aria-pressed={open === LEDGER} onClick={() => lookout.set(LEDGER)} title="what claude sessions changed">
+            ledger
+          </button>
         </div>
         {asking && <BundlePrompt onClose={() => setAsking(false)} />}
-        <div className="flex flex-col gap-1">
-          <span className="label">new ones &amp; imports go in</span>
-          <FolderPick value={into} onPick={(id) => pickFolder(id ?? '')} />
-        </div>
-        <div className="flex flex-col">
-          <button type="button" className="lookout-row" aria-current={open === null || undefined} onClick={() => lookout.set(null)} data-nav-item>
-            <span className="kind-tag" data-kind="pinned">
-              pinned
-            </span>
-            <span className="min-w-0 flex-1 truncate">all pins</span>
-          </button>
-          {boards.length > 0 && (
-            <ul className="tree-in pinboards" aria-label="pinboards">
-              {boards.map(([b, n]) => (
-                <li key={b}>
-                  <button type="button" className="lookout-row" aria-current={open === `${PINS}${b}` || undefined} onClick={() => lookout.set(`${PINS}${b}`)} data-nav-item>
-                    <span className="min-w-0 flex-1 truncate">{b}</span>
-                    <span className="dim text-[length:calc(15px*var(--ft))]">{n}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <button type="button" className="lookout-row" aria-current={open === LEDGER || undefined} onClick={() => lookout.set(LEDGER)} data-nav-item>
-          <span className="kind-tag" data-kind="pinned">
-            ledger
-          </span>
-          <span className="min-w-0 flex-1 truncate">what claude sessions changed</span>
-        </button>
         <input className="field" placeholder="find in titles and text" value={q} onChange={(e) => setQ(e.target.value)} aria-label="find" />
         {isPending && <Cube size={32} label="loading" />}
         {!isPending && q.trim() ? (
@@ -177,7 +135,27 @@ export function LookoutWall() {
           </ul>
         ) : (
           !isPending && (
-            <LookoutTree items={list} open={open} target={into} onTarget={(id) => pickFolder(id ?? '')} onOpenFolder={(id) => lookout.set(folderKey(id))} when={when} />
+            <div className="lookout-list">
+              <SideSection id="pinboards" title="pinboards" count={boards.length}>
+                <ul className="flex flex-col">
+                  <li>
+                    <button type="button" className="lookout-row" aria-current={open === null || undefined} onClick={() => lookout.set(null)} data-nav-item>
+                      <span className="min-w-0 flex-1 truncate">all pins</span>
+                      <span className="dim text-[length:calc(15px*var(--ft))]">{boards.reduce((n, [, c]) => n + c, 0)}</span>
+                    </button>
+                  </li>
+                  {boards.map(([b, n]) => (
+                    <li key={b}>
+                      <button type="button" className="lookout-row" aria-current={open === `${PINS}${b}` || undefined} onClick={() => lookout.set(`${PINS}${b}`)} data-nav-item>
+                        <span className="min-w-0 flex-1 truncate">{b}</span>
+                        <span className="dim text-[length:calc(15px*var(--ft))]">{n}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </SideSection>
+              <LookoutTree items={list} open={open} onOpenFolder={(id) => lookout.set(folderKey(id))} when={when} />
+            </div>
           )
         )}
       </aside>

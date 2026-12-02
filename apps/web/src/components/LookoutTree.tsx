@@ -8,6 +8,7 @@ import { useItemEntries } from './Menus'
 import { errorText, log } from '../lib/log'
 import { useFolderTree, useRefreshLibrary } from '../lib/queries'
 import { KindIcon } from './sprites'
+import { SideSection } from './SideSection'
 
 // The lookout's list: notebooks and boards in their folders, the same
 // folders the library has, so one folder holds a board and its pictures
@@ -27,15 +28,12 @@ function loadShut(): Set<string> {
 interface Props {
   items: Item[]
   open: string | null
-  /** The folder new ones and imports go in. */
-  target: string | null
-  onTarget: (id: string | null) => void
   /** Open a folder in the lookout's main area. */
   onOpenFolder: (id: string) => void
   when: (at: string) => string
 }
 
-export function LookoutTree({ items, open, target, onTarget, onOpenFolder, when }: Props) {
+export function LookoutTree({ items, open, onOpenFolder, when }: Props) {
   const tree = useFolderTree()
   const itemEntries = useItemEntries()
   const [shut, setShutState] = useState(loadShut)
@@ -112,13 +110,12 @@ export function LookoutTree({ items, open, target, onTarget, onOpenFolder, when 
           <div
             className="tree-folder"
             aria-current={open === `folder:${n.id}` || undefined}
-            data-target={target === n.id || undefined}
-            onContextMenu={(e) => openMenu(e, folderEntries(n.id, [{ label: target === n.id ? 'new ones go to the top again' : 'new ones and imports go here', run: () => onTarget(target === n.id ? null : n.id) }, 'sep']))}
+            onContextMenu={(e) => openMenu(e, folderEntries(n.id, [{ label: 'open', run: () => onOpenFolder(n.id) }, 'sep']))}
           >
             <button type="button" className="tree-toggle" onClick={() => setShut(n.id, !isShut)} aria-label={isShut ? `open ${n.name}` : `close ${n.name}`} aria-expanded={!isShut}>
               {isShut ? '+' : '-'}
             </button>
-            <button type="button" className="tree-name" onClick={() => onOpenFolder(n.id)} title={`open ${n.name}${target === n.id ? ' (new ones go here)' : ''}`}>
+            <button type="button" className="tree-name" onClick={() => onOpenFolder(n.id)} title={`open ${n.name}`}>
               {n.name}
             </button>
             {c && c.items > 0 && <span className="dim text-[length:calc(16px*var(--ft))]">{c.items}</span>}
@@ -146,7 +143,7 @@ export function LookoutTree({ items, open, target, onTarget, onOpenFolder, when 
           </div>
           {!isShut && (
             <ul className="tree-in">
-              {making === n.id && <NewFolder parent={n} onDone={(id) => (setMaking(undefined), id && onTarget(id))} />}
+              {making === n.id && <NewFolder parent={n} onDone={(id) => (setMaking(undefined), id && onOpenFolder(id))} />}
               {folderRows(n.children)}
               {(byFolder.get(n.id) ?? []).map(itemRow)}
             </ul>
@@ -156,19 +153,22 @@ export function LookoutTree({ items, open, target, onTarget, onOpenFolder, when 
     })
 
   return (
-    <>
-      <div className="flex items-center gap-2">
-        <span className="label flex-1">folders</span>
+    <SideSection
+      id="folders"
+      title="folders"
+      count={tree.roots.filter(shows).length}
+      action={
         <button type="button" className="btn btn-sm" onClick={() => setMaking(null)} title="a folder at the top of the library">
           + folder
         </button>
-      </div>
-      <ul className="lookout-list">
-        {making === null && <NewFolder parent={null} onDone={(id) => (setMaking(undefined), id && onTarget(id))} />}
+      }
+    >
+      <ul className="flex flex-col gap-[2px]">
+        {making === null && <NewFolder parent={null} onDone={(id) => (setMaking(undefined), id && onOpenFolder(id))} />}
         {folderRows(tree.roots)}
         {(byFolder.get(null) ?? []).map((it) => itemRow(it))}
       </ul>
-    </>
+    </SideSection>
   )
 }
 
