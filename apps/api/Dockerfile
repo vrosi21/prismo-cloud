@@ -8,7 +8,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/prismo ./cmd/prismo
 
 # One image, two roles: `prismo serve` (API) and `prismo work` (ffmpeg jobs).
-FROM alpine:3.22
+FROM alpine:3.24
 RUN apk add --no-cache ffmpeg ca-certificates tzdata && adduser -D -u 10001 prismo
 USER prismo
 COPY --from=build /out/prismo /usr/local/bin/prismo
