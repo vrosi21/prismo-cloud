@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import '@fontsource/atkinson-hyperlegible-next/400.css'
 import '@fontsource/atkinson-hyperlegible-next/400-italic.css'
 import '@fontsource/atkinson-hyperlegible-next/700.css'
@@ -19,7 +19,10 @@ import '@fontsource/inter/700.css'
 import { titleOf, useItem } from '../lib/items'
 import { readPrefs, setReadPrefs, type FontId, type ReadPrefs } from '../lib/reading'
 import { useStore } from '../lib/store'
+import { stopKokoro } from '../lib/speech/kokoro'
+import { closePlayer, openPlayer, pause, play, player, rebuild, tapAt } from '../lib/speech/player'
 import { useChapterColors } from '../lib/types'
+import { ListenBar } from './Listen'
 import NotebookEditor from './NotebookEditor'
 
 // Reading mode: a notebook on the whole screen, only to read. Plain text in
@@ -27,8 +30,8 @@ import NotebookEditor from './NotebookEditor'
 // unless the reader picks those. Size, spacing, line length and colours are
 // the reader's too. The fonts load with this file, so only when reading.
 //
-// Next: reading aloud. The text is already in blocks (paragraphs, list
-// items, headings) that a voice can go through one by one, marking where it is.
+// "listen" reads it aloud (components/Listen.tsx, lib/speech): a tap on a
+// paragraph reads from there, space plays and pauses.
 
 interface Font {
   id: FontId
@@ -69,8 +72,28 @@ export default function Reader({ id, onClose }: { id: string; onClose: () => voi
   const [tools, setTools] = useState(false)
   const [full, setFull] = useState(() => Boolean(document.fullscreenElement))
   const body = useRef<HTMLDivElement>(null)
+  const article = useRef<HTMLElement>(null)
+  const listening = useStore(player).open
 
   useEffect(() => body.current?.focus(), [])
+  // Leaving reading mode stops the voice and lets Kokoro's memory go.
+  useEffect(
+    () => () => {
+      closePlayer()
+      stopKokoro()
+    },
+    [],
+  )
+  // The text came in or changed: the sentences are worked out again, once it is on the page.
+  useEffect(() => {
+    if (!player.get().open) return
+    let b = 0
+    const a = requestAnimationFrame(() => (b = requestAnimationFrame(rebuild)))
+    return () => {
+      cancelAnimationFrame(a)
+      cancelAnimationFrame(b)
+    }
+  }, [item?.body])
   // Escape from anywhere: the settings first, then reading mode. And while
   // reading, no key reaches the app behind it, even when focus fell out.
   const toolsOpen = useRef(tools)
@@ -114,12 +137,28 @@ export default function Reader({ id, onClose }: { id: string; onClose: () => voi
     setReadPrefs({ full: !document.fullscreenElement })
   }
 
+  const listen = () => {
+    if (listening) closePlayer()
+    else if (article.current) openPlayer(article.current)
+  }
+  // A tap on the text while listening: read from there (links and buttons work as ever).
+  const onTap = (e: ReactMouseEvent) => {
+    if (tools) return setTools(false)
+    const t = e.target as Element
+    if (listening && !t.closest('a, button, input, select, label, textarea') && !window.getSelection()?.toString()) tapAt(t, e.clientX, e.clientY)
+  }
+
   const onKey = (e: ReactKeyboardEvent) => {
     // The walls, undo and the command palette stay out of it while reading.
     e.stopPropagation()
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, select, textarea')) return
     if (e.key === '+' || e.key === '=') size(2)
     else if (e.key === '-') size(-2)
+    else if (e.key === ' ' && listening && !(e.target as HTMLElement).closest('button, a')) {
+      e.preventDefault()
+      if (player.get().playing) pause()
+      else play()
+    }
   }
 
   const title = item ? titleOf(item) || 'untitled notebook' : ''
@@ -131,6 +170,11 @@ export default function Reader({ id, onClose }: { id: string; onClose: () => voi
           close
         </button>
         <span className="reader-name">{title}</span>
+        {text && (
+          <button type="button" className="rd-btn" aria-pressed={listening} onClick={listen} title="read it aloud">
+            listen
+          </button>
+        )}
         <button type="button" className="rd-btn" aria-expanded={tools} onClick={() => setTools(!tools)} title="font, size, spacing, colours">
           Aa
         </button>
@@ -141,8 +185,8 @@ export default function Reader({ id, onClose }: { id: string; onClose: () => voi
         )}
       </header>
       {tools && <Tools p={p} size={size} />}
-      <div className="reader-body" ref={body} tabIndex={-1} onClick={() => tools && setTools(false)}>
-        <article className="reader-col">
+      <div className="reader-body" ref={body} tabIndex={-1} onClick={onTap}>
+        <article className="reader-col" ref={article}>
           {isPending ? (
             <p className="reader-empty">loading...</p>
           ) : isError || !item ? (
@@ -155,6 +199,7 @@ export default function Reader({ id, onClose }: { id: string; onClose: () => voi
           )}
         </article>
       </div>
+      {listening && <ListenBar onClose={closePlayer} />}
     </div>
   )
 }

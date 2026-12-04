@@ -1734,6 +1734,21 @@ html { background: var(--bg); }
 .reader .notebook .tiptap :is([data-type="inline-math"], [data-type="block-math"]):hover { background: none; }
 .reader .nb-chapters { position: sticky; z-index: 1; top: 0; margin: 0 -4px 0.5em; padding: 8px 4px; background: var(--rd-bg); }
 .reader .nb-chapter-chip { border-radius: 6px; font-family: var(--rd-font); font-size: 15px; letter-spacing: 0; }
+/* Reading aloud (components/Listen.tsx): the bar at the bottom, the block
+   being read outlined, its sentence and word marked (CSS highlights). */
+.listen-bar { padding: 8px 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rd-line); background: var(--rd-panel); }
+.listen-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.listen-play { min-width: 5.5em; font-weight: 700; }
+.listen-rate { display: inline-flex; align-items: center; gap: 4px; }
+.listen-note { margin: 6px 0 0; color: var(--rd-dim); font-size: 13px; text-align: center; }
+.listen-more { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; max-width: 52em; max-height: 45dvh; margin: 10px auto 0; overflow-y: auto; }
+.listen-more .listen-note { margin: 0; text-align: left; }
+.rd-select { max-width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--rd-line); border-radius: 8px; background: var(--rd-bg); color: var(--rd-ink); font: inherit; }
+.reader .rd-reading { border-radius: 6px; outline: 2px solid color-mix(in srgb, var(--rd-accent) 40%, transparent); outline-offset: 4px; }
+.reader[data-colors="paper"] ::highlight(rd-now), .reader[data-colors="white"] ::highlight(rd-now) { background-color: rgba(255, 196, 0, 0.35); }
+.reader[data-colors="night"] ::highlight(rd-now) { background-color: rgba(240, 184, 76, 0.3); color: inherit; }
+.reader[data-colors="paper"] ::highlight(rd-word), .reader[data-colors="white"] ::highlight(rd-word) { background-color: rgba(255, 170, 0, 0.6); text-decoration: underline 2px; }
+.reader[data-colors="night"] ::highlight(rd-word) { background-color: rgba(240, 184, 76, 0.55); color: #17171b; text-decoration: underline 2px; }
 @media (max-width: 640px) {
   /* On a phone: labels above, two fonts a row, names only. */
   .reader-tools { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -1741,4 +1756,10 @@ html { background: var(--bg); }
   .rd-fonts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rd-font-note { display: none; }
   .rd-font-name { font-size: 16px; }
+  .listen-more { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .listen-bar { padding-inline: 6px; }
+  .listen-main { gap: 4px; }
+  .listen-main .rd-btn { min-width: 34px; padding: 6px 8px; font-size: 15px; }
+  .listen-play { min-width: 4.2em; }
+  .listen-rate { gap: 2px; }
 }

@@ -33,10 +33,12 @@
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "katex": "0.19.1",
+    "kokoro-js": "1.2.1",
     "onnxruntime-web": "1.30.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-router": "^8.4.0"
+    "react-router": "^8.4.0",
+    "speech-rule-engine": "4.1.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

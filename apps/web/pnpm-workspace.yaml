@@ -1,7 +1,13 @@
 # protobufjs (pulled in by onnxruntime-web) has an install script that only
-# prints a notice. Saying so here keeps pnpm from stopping to ask about it.
+# prints a notice. onnxruntime-node and sharp come with kokoro-js, whose
+# browser build is all the app uses: their native downloads are not needed.
+# Saying so here keeps pnpm from stopping to ask about them.
 # Two spellings of the same thing: pnpm renamed the setting in 10.26.
 ignoredBuiltDependencies:
+  - onnxruntime-node
   - protobufjs
+  - sharp
 allowBuilds:
+  onnxruntime-node: false
   protobufjs: false
+  sharp: false
