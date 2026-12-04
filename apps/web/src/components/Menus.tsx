@@ -10,6 +10,7 @@ import { pinOf, sectionsOf, withPin } from '../lib/pins'
 import { useFolderTree } from '../lib/queries'
 import { useStore } from '../lib/store'
 import { useNarrow } from '../lib/narrow'
+import { openReader } from '../lib/reading'
 import { FolderPanel } from './FolderPanel'
 import { FolderTree } from './FolderPick'
 
@@ -183,6 +184,7 @@ export function useItemEntries() {
     const pin = (s: string | null) => update.mutate({ id: it.id, change: { tags: withPin(it.tags ?? [], s) } })
     return [
       { label: 'open', run: () => (it.kind === 'notebook' || it.kind === 'board' ? openOnLookout(it.id) : openAnywhere(it)) },
+      ...(it.kind === 'notebook' ? [{ label: 'read', hint: 'full screen', run: () => openReader(it.id) }] : []),
       ...(it.kind === 'task' || it.kind === 'event' ? [{ label: 'edit', run: () => openItemAs(it.id, 'edit') }] : []),
       ...(opts.details !== false && it.kind !== 'notebook' && it.kind !== 'board' ? [{ label: 'open as a page', run: () => openOnLookout(it.id) }] : []),
       ...(opts.details !== false && (it.kind === 'notebook' || it.kind === 'board') ? [{ label: 'details', run: () => openItem.set(it.id) }] : []),

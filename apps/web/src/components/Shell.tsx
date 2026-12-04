@@ -12,6 +12,7 @@ import { LOOKS_ON, setLook, setScanlines, setTheme, THEMES, useLook, useScanline
 import { uploadFiles, uploads } from '../lib/uploads'
 import { Boot, LogLines, Palette, UploadTray, type Command } from './Overlays'
 import { ItemDrawer } from './ItemPanel'
+import { ReaderHost } from './Reading'
 import { openItem } from '../lib/items'
 import { Menus, useFolderEntries } from './Menus'
 import { openMenu } from '../lib/menu'
@@ -201,6 +202,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
       {me.member && <ItemDrawer />}
       {me.member && <Menus />}
+      {me.member && <ReaderHost />}
       <StatusBar email={me.user.email} member={me.member} />
       <WallTabs where="bottom" />
       <LogLines />

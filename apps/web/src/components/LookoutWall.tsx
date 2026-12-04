@@ -17,6 +17,7 @@ import { LookoutTree } from './LookoutTree'
 import { SideSection } from './SideSection'
 import { useItemEntries } from './Menus'
 import { openMenu } from '../lib/menu'
+import { openReader } from '../lib/reading'
 import { Pinned, usePinboards } from './Pinned'
 import { Ledger } from './Ledger'
 import { FOLDER, FolderView, folderKey } from './FolderView'
@@ -257,6 +258,11 @@ function PageHead({ item }: { item: Item }) {
         {item.date && <span className="dim">· {short(item.date)}</span>}
         {(item.links?.length ?? 0) > 0 && <span className="dim">· {item.links!.length} linked</span>}
         <span className="flex-1" />
+        {item.kind === 'notebook' && (
+          <button type="button" className="btn btn-sm btn-accent" onClick={() => openReader(item.id)} title="read it on the whole screen, in a font for reading">
+            read
+          </button>
+        )}
         <button type="button" className="btn btn-sm" onClick={() => openItem.set(item.id)} title="day, colour, tags, links...">
           details
         </button>
